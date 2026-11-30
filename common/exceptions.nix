@@ -104,21 +104,21 @@
     # !!!!!!!!!!!!!! #
 
     # Allow some insecure packages
-    nixpkgs.config.permittedInsecurePackages = [
+    nixpkgs.config.permittedInsecurePackages = with pkgs; map (x: x.name) [
 
       # BUG unsafe
 
       # For Davinci Resolve
-      pkgs.python2.name
+      python2
 
       # For ESPHome, John & Scapy
-      pkgs.python3Packages.ecdsa.name
+      python3Packages.ecdsa
 
       # JDK & Switch USB Loader
-      pkgs.gradle_7.name
+      gradle_7
 
       # Ventoy
-      pkgs.ventoy.name
+      ventoy
 
     ];
 
