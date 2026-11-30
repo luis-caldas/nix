@@ -522,13 +522,7 @@
           "edibdbjcniadpccecjdfdjjppcpchdlm" # I still don't care about cookies
           "fnaicdffflnofjppbagibeoednhnbjhg" # Floccus bookmark manager
           "ddkjiahejlhfcafbddmgiahcphecmpfh" # uBlock Origin v3
-          # "cjpalhdlnbpafiamejdnhcphjbkeiagm" # uBlock Origin
-          # "gbmdgpbipfallnflgajpaliibnhdgobh" # json viewer
-          # "pkehgijcmpdhfbdbbnkijodmdjhbjlgp" # privacy badger
-          # "padekgcemlokbadohgkifijomclgjgif" # switchy proxy omega
-          # "cnojnbdhbhnkbcieeekonklommdnndci" # search by image
-          # "hkgfoiooedgoejojocmhlaklaeopbecg" # picture in picture
-          # "dneaehbmnbhcippjikoajpoabadpodje" # old reddit
+          "pfnededegaaopdmhkdmcofjmoldfiped" # Zero Omega
         ];
       };
 
