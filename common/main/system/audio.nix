@@ -25,7 +25,4 @@ lib.mkIf config.mine.audio
 
   };
 
-  # Allow packages to compile with PulseAudio support
-  nixpkgs.config.pulseaudio = true;
-
 }
