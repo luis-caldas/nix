@@ -1,133 +1,103 @@
-{ pkgs, lib, config, ... }:
+{ pkgs, lib, ... }:
 {
 
-  # Generate configuration for all packages
-  options.exceptions = with lib; {
+  # Allow unfree packages
+  nixpkgs.config.allowUnfreePackages = with pkgs; map lib.getName [
 
-    # Add unfree exceptions on the fly
-    unfree = mkOption {
-      type = types.listOf types.str;
-      default = [];
-    };
+    ###########
+    # General #
+    ###########
 
-    # Add overrides on the fly
-    overrides = mkOption {
-      type = types.functionTo types.attrs;
-      default = input: {};
-    };
+    # Browser
+    chromium chromium.browser widevine-cdm
 
-  };
+    # Printing
+    brgenml1lpr
 
-  # General configuration
-  config = {
+    # Intel
+    intel-ocl
 
-    # Allow unfree packages
-    nixpkgs.config.allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) (
-      config.exceptions.unfree
-    ++ [
+    # Memtest
+    memtest86-efi
 
-      ###########
-      # General #
-      ###########
+    # Display
+    displaylink
+    linuxPackages.nvidia_x11
+    linuxPackages.nvidia_x11.settings
 
-      # Browser
-      "chromium" "chromium-unwrapped" "widevine-cdm"
+    # Ventoy
+    ventoy
 
-      # Printing
-      "brgenml1lpr"
+    ################
+    # Home Manager #
+    ################
 
-      # Intel
-      "intel-ocl"
+    # Games
+    assaultcube space-cadet-pinball
+    steam steam-unwrapped steam-run
+    dwarf-fortress
+    clonehero
+    shipwright _2ship2harkinian
+    sm64ex sm64coopdx
+    libretro.snes9x
 
-      # Memtest
-      "memtest86-efi"
+    # Production
+    davinci-resolve
+    reaper linuxsampler
 
-      # Display
-      "displaylink"
-      "nvidia-x11" "nvidia-settings"
+    # Music
+    spotify
 
-      # Ventoy
-      "ventoy"
+    # Social
+    discord
 
-      ################
-      # Home Manager #
-      ################
+    # Android
+    androidenv.androidPkgs.tools
 
-      # Games
-      "assaultcube" "SpaceCadetPinball"
-      "steam" "steam-unwrapped" "steam-original" "steam-runtime" "steam-run"
-      "minecraft-launcher"
-      "dwarf-fortress"
-      "clonehero"
-      "shipwright" "2ship2harkinian"
-      "sm64ex" "sm64coopdx"
-      "libretro-snes9x"
+    # Software Development
+    jetbrains.pycharm jetbrains.webstorm
+    jetbrains.clion jetbrains.datagrip
+    jetbrains.idea jetbrains.rust-rover
+    winbox
+    volatility3
+    drawio
 
-      # Production
-      "davinci-resolve"
-      "reaper" "linuxsampler"
+    # Work
+    zoom
+    webex
+    omnissa-horizon-client
+    vmware-workstation
 
-      # Music
-      "spotify" "spotify-unwrapped"
+    # Fonts
+    corefonts vista-fonts helvetica-neue-lt-std
 
-      # Social
-      "discord"
+    # Office
+    aspellDicts.en-science
 
-      # Android
-      "android-sdk-tools"
+    # System
+    unrar
 
-      # Software Development
-      "pycharm" "webstorm" "clion" "datagrip" "idea" "rust-rover"
-      "winbox"
-      "volatility3"
-      "drawio"
+  ];
 
-      # Work
-      "zoom"
-      "webex"
-      "omnissa-horizon-client"
-      "vmware-workstation"
+  # !!!!!!!!!!!!!! #
+  # Unsafe Section #
+  # !!!!!!!!!!!!!! #
 
-      # Fonts
-      "corefonts" "vista-fonts" "helvetica-neue-lt-std"
+  # Allow some insecure packages
+  nixpkgs.config.permittedInsecurePackages = with pkgs; map (x: x.name) [
 
-      # Office
-      "aspell-dict-en-science"
+    # For Davinci Resolve
+    python2
 
-      # System
-      "unrar"
+    # For ESPHome, John & Scapy
+    python3Packages.ecdsa
 
-    ]);
+    # JDK & Switch USB Loader
+    gradle_7
 
-    # !!!!!!!!!!!!!! #
-    # Unsafe Section #
-    # !!!!!!!!!!!!!! #
+    # Ventoy
+    ventoy
 
-    # Allow some insecure packages
-    nixpkgs.config.permittedInsecurePackages = with pkgs; map (x: x.name) [
-
-      # BUG unsafe
-
-      # For Davinci Resolve
-      python2
-
-      # For ESPHome, John & Scapy
-      python3Packages.ecdsa
-
-      # JDK & Switch USB Loader
-      gradle_7
-
-      # Ventoy
-      ventoy
-
-    ];
-
-    # Overrides
-    nixpkgs.config.packageOverrides = ogpkgs: (
-      (config.exceptions.overrides ogpkgs)
-      // {}
-    );
-
-  };
+  ];
 
 }
