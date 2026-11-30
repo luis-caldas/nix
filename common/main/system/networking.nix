@@ -18,7 +18,10 @@
   networking.networkmanager.wifi.macAddress = config.mine.network.mac;
 
   # VPN
-  networking.networkmanager.plugins = with pkgs; [ networkmanager-openvpn ];
+  networking.networkmanager.plugins = with pkgs; [
+    networkmanager-openvpn
+    networkmanager-openconnect
+  ];
 
   # Disable IPv6
   networking.enableIPv6 = lib.mkForce false;
