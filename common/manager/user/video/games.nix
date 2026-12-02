@@ -79,7 +79,7 @@ lib.mkIf (osConfig.mine.graphics.enable && osConfig.mine.games)
   ] ++
 
   # AMD64 only games
-  (if (!pkgs.stdenv.hostPlatform.isAarch) then [
+  lib.optionals (!pkgs.stdenv.hostPlatform.isAarch) [
 
     # Minecraft
     prismlauncher
@@ -90,6 +90,6 @@ lib.mkIf (osConfig.mine.graphics.enable && osConfig.mine.games)
     # N64
     mupen64plus
 
-  ] else []);
+  ];
 
 }

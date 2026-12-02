@@ -1,13 +1,8 @@
-{ config, pkgs, lib, ... }:
+{ config, lib, ... }:
 {
 
-  boot.extraModulePackages = with config.boot.kernelPackages; [
-    #
-  ] ++ lib.optionals config.mine.graphics.enable [
-    # Video loopback
-    v4l2loopback
-  ];
-
-  hardware.firmware = with pkgs; lib.mkBefore [];
+  # Virtual video devices on graphical systems
+  boot.extraModulePackages = lib.optional config.mine.graphics.enable
+    config.boot.kernelPackages.v4l2loopback;
 
 }

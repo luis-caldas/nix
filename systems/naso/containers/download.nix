@@ -9,10 +9,8 @@ let
   paths = rec {
     local = "/data/local/containers";
     base = "/data/chunk/media";
-    on = builtins.listToAttrs (map
-      (each: { name = each; value = "${base}/${each}"; })
-      [ "downloads" ]
-    );
+    # Media download directories
+    on = lib.genAttrs [ "downloads" ] (name: "${base}/${name}");
   };
 
 in {

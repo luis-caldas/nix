@@ -1,28 +1,22 @@
 { lib, config, ... }:
 let
 
-  # Default kernel params
-  defaultKernelParams = [ "zfs_force=1" ];
-
   # Params to set the kernel to text mode
   textKernelParams = [ "vga=normal" "nomodeset" ];
-
-  # Configuration for text based system
-  textConfig = {
-    text.configuration = {
-      boot.loader.grub.configurationName = "Text";
-      boot.kernelParams = defaultKernelParams ++ textKernelParams;
-    };
-  };
-
-  # Set the specialisation if needed
-  dynamicSpecialization = lib.mkIf (config.mine.graphics.enable || !config.mine.kernel.text) textConfig;
 
 in
 {
 
-  # Custom GRUB entry with text mode boot
-  specialisation = dynamicSpecialization;
+  # Alternative boot configuration without the graphical environment
+  specialisation = lib.mkIf
+    (config.mine.graphics.enable || !config.mine.kernel.text) {
+      text.configuration = {
+        mine.graphics.enable = lib.mkForce false;
+        mine.kernel.text = lib.mkForce true;
+        # Naming
+        boot.loader.grub.configurationName = "Text";
+      };
+    };
 
   # Main boot configuration
   boot = {
@@ -33,14 +27,11 @@ in
     # Set the kernel package to hardened
     # kernelPackages = pkgs.linuxKernel.packages.linux_hardened;
 
-    # Add params
-    kernelParams = [] ++
-    # Add the default ones
-    defaultKernelParams ++
-    # Add my own params
-    config.mine.kernel.params ++
-    # Check if we need to disable graphics
-    (if (!config.mine.graphics.enable && config.mine.kernel.text) then textKernelParams else []);
+    # Kernel parameters, including text mode on non-graphical systems
+    kernelParams = config.mine.kernel.params
+      ++ lib.optionals
+        (!config.mine.graphics.enable && config.mine.kernel.text)
+        textKernelParams;
 
   };
 

@@ -4,109 +4,91 @@ lib.mkIf osConfig.mine.graphics.enable
 
 (let
 
-  # Links for all the theming that I have setup for me
-  linkAllPersonalPackage = [
-    # Themes
-    (
-      (pkgs.functions.listCreateLinks "${pkgs.reference.projects.themes}/collection" ".local/share/themes") //
-      (pkgs.functions.listCreateLinks "${pkgs.reference.projects.themes}/openbox" ".local/share/themes")
-    )
-    # Cursors
-    (pkgs.functions.listCreateLinks "${pkgs.reference.projects.cursors}/my-x11-cursors" ".local/share/icons")
-    # Icons
-    (pkgs.functions.listCreateLinks "${pkgs.reference.projects.icons}/my-icons-collection" ".local/share/icons")
-    # Fonts
-    { ".local/share/fonts/mine".source = "${pkgs.reference.projects.fonts}/my-custom-fonts"; }
-    # Wallpapers
-    { ".local/share/backgrounds/mine".source = "${pkgs.reference.projects.images}/wallpapers"; }
-  ];
-
-  # Create the link for the default cursor theme
-  defaultCursorLink = {
-    ".local/share/icons/default/index.theme".source = pkgs.writeTextFile {
-      name = "default";
-      text = lib.generators.toINI {} {"Icon Theme" = { Inherits = osConfig.mine.graphics.cursor.name; }; };
-    };
-  };
-
-  # Profile picture
-  defaultProfilePicture = { ".face".source = "${pkgs.reference.projects.images}/images/transparent.png"; };
-
-  # Link all the packages manually
-  linkAllPackages = let
-
-    # Fonts
-    fontsList = with pkgs; [
-      # Default
-      courier-prime
-      # Mine
-      apl386 bqn386
-      atkinson-hyperlegible-next atkinson-hyperlegible-mono
-      # Sane
-      roboto roboto-slab roboto-serif roboto-mono roboto-flex
-      fira-code fira-code-symbols
-      # Japanese
-      sarasa-gothic
-      # Needed
-      noto-fonts noto-fonts-color-emoji
-      # Extra
-      helvetica-neue-lt-std
-      corefonts vista-fonts liberation_ttf
-      cascadia-code
-      meslo-lg
-      aileron
+  # Fonts
+  fontsList = with pkgs; [
+    # Default
+    courier-prime
+    # Mine
+    apl386 bqn386
+    atkinson-hyperlegible-next atkinson-hyperlegible-mono
+    # Sane
+    roboto roboto-slab roboto-serif roboto-mono roboto-flex
+    fira-code fira-code-symbols
+    # Japanese
+    sarasa-gothic
+    # Needed
+    noto-fonts noto-fonts-color-emoji
+    # Extra
+    helvetica-neue-lt-std
+    corefonts vista-fonts liberation_ttf
+    cascadia-code
+    meslo-lg
+    aileron
     ];
-
-    # Icons
-    iconsList = with pkgs; [
-      papirus-icon-theme
-    ];
-
-    # Cursors
-    cursorList = with pkgs; [
-      custom.breeze
-      graphite-cursors
-    ];
-
-    # Themes
-    themesList = with pkgs; [
-      gnome-themes-extra
-      graphite-gtk-theme
-    ];
-
-    # The packing function
-    packIt = items: original: destination: extraDir:
-      map (pack:
-        pkgs.functions.listCreateLinks
-          "${pack}/${original}"
-          (if extraDir then "${destination}/${pack.name}" else destination)
-      ) items;
-
-  in builtins.concatLists [
-    # Fonts
-    (packIt fontsList "share/fonts" ".local/share/fonts/system" true)
-    # Icons
-    (packIt iconsList "share/icons" ".local/share/icons" false)
-    # Cursors
-    (packIt cursorList "share/icons" ".local/share/icons" false)
-    # Themes
-    (packIt themesList "share/themes" ".local/share/themes" false)
-  ];
-
-  # Link vst folders
-  linkPossibleVSTs = lib.mkIf osConfig.mine.production.audio {
-    ".local/share/vst/zynaddsubfx" = { source = "${pkgs.zynaddsubfx}/lib/vst"; };
-    ".local/share/vst/lsp" = { source = "${pkgs.lsp-plugins}/lib/vst"; };
-  };
 
 in
 {
 
-  # Some XDG links
+  # Config files
   xdg.configFile = {
     # Link the fontconfig conf file
-    "fontconfig/fonts.conf" = { source = "${pkgs.reference.projects.fonts}/fonts.conf"; };
+    "fontconfig/fonts.conf".source = "${pkgs.reference.projects.fonts}/fonts.conf";
   };
+
+  # Data files
+  xdg.dataFile = let
+    inherit (pkgs.reference) projects;
+    inherit (pkgs.functions) listCreateLinks;
+
+  in lib.mkMerge [
+    {
+      # Personal fonts and wallpapers
+      "fonts/mine".source = "${projects.fonts}/my-custom-fonts";
+      "backgrounds/mine".source = "${projects.images}/wallpapers";
+    }
+
+    # Personal themes
+    (
+      (listCreateLinks "${projects.themes}/collection" "themes") //
+      (listCreateLinks "${projects.themes}/openbox" "themes")
+    )
+
+    # Personal icons and cursors
+    (listCreateLinks "${projects.icons}/my-icons-collection" "icons")
+    (listCreateLinks "${projects.cursors}/my-x11-cursors" "icons")
+
+    # VST plugins
+    (lib.mkIf osConfig.mine.production.audio {
+      "vst/zynaddsubfx".source = "${pkgs.zynaddsubfx}/lib/vst";
+      "vst/lsp".source = "${pkgs.lsp-plugins}/lib/vst";
+    })
+
+  ];
+
+  # Profile picture
+  home.file.".face".source = "${pkgs.reference.projects.images}/images/transparent.png";
+
+  # Cursor
+  home.pointerCursor = {
+    enable = true;
+    package = pkgs.custom.breeze;
+    inherit (osConfig.mine.graphics.cursor) name size;
+  };
+
+  # Fonts
+  fonts.fontconfig.enable = true;
+
+  # Fonts, icons, cursors and themes
+  home.packages = fontsList ++ (with pkgs; [
+    # Icon
+    papirus-icon-theme
+    # Cursors
+    graphite-cursors
+    # Themes
+    gnome-themes-extra
+    graphite-gtk-theme
+  ]);
+
 
   # Add a service to manage mpris headset support
   services.mpris-proxy.enable = osConfig.mine.bluetooth;
@@ -156,7 +138,7 @@ in
           streetsidesoftware.code-spell-checker
           # Typing
           valentjn.vscode-ltex
-        # Custom
+        # Custom Marketplace extensions
         ] ++ pkgs.vscode-utils.extensionsFromVscodeMarketplace [
           {
             name = "vscode-theme-onelight";
@@ -164,14 +146,12 @@ in
             version = "2.3.0";
             sha256 = "sha256-CTD0s2lRMCi/WCGr6dP1Utrvtsdcbg4srRcrZJSFDqU=";
           }
-        ] ++ pkgs.vscode-utils.extensionsFromVscodeMarketplace [
           {
             name = "cisco";
             publisher = "jamiewoodio";
             version = "1.9.1";
             sha256 = "sha256-CHvB6UspXnyui0uwykB+UrMp+IDZsaym7hX6rq68FUM=";
           }
-        ] ++ pkgs.vscode-utils.extensionsFromVscodeMarketplace [
           {
             name = "monkey-c";
             publisher = "garmin";
@@ -212,21 +192,5 @@ in
       Service.Type = "Idle";
     };
   };
-
-  # All the needed links for the system to have its flair
-  home.file = lib.mkMerge (
-
-    # My own links
-    linkAllPersonalPackage ++
-    # Link to all the packaged files
-    linkAllPackages ++
-    # Link to custom files
-    [ defaultCursorLink ] ++
-    # Profille picture
-    [ defaultProfilePicture ] ++
-    # Extra linking for extra functionalities
-    [ linkPossibleVSTs ]
-
-  );
 
 })

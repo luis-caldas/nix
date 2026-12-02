@@ -4,12 +4,12 @@ lib.mkIf config.mine.graphics.enable
 
 {
 
-  # Display manager
+  # Graphical session and automatic login
   services.displayManager = {
     defaultSession = "gnome";
     # Autologin
     autoLogin = {
-      enable = true;
+      enable = config.mine.graphics.autologin;
       user = config.mine.user.name;
     };
   };
@@ -33,7 +33,8 @@ lib.mkIf config.mine.graphics.enable
     enable = true;
     theme = "main_custom";
     themePackages = let
-      inputText = lib.strings.toUpper (lib.lists.last (lib.splitString "-" pkgs.reference.owner));
+      # Derive the splash text from the repository owner
+      inputText = lib.toUpper (lib.last (lib.splitString "-" pkgs.reference.owner));
     in [ (pkgs.custom.plymouth-mine theme font inputText) ];
     inherit font;
   };
@@ -73,21 +74,25 @@ lib.mkIf config.mine.graphics.enable
   # Automatically unlock GNOME keyring
   security.pam.services.gdm.enableGnomeKeyring = true;
 
-  # Add 32 bit support and acceleration packages
+  # Hardware graphics acceleration
   hardware.graphics = {
     enable = true;
-  } //
-  # Check architectures and set proper packages
-  (if (!pkgs.stdenv.hostPlatform.isAarch) then rec {
-    enable32Bit = true;
-    # Packages for video acceleration
-    extraPackages32 = with pkgs; [
-      pkgsi686Linux.libva
-    ] ++ extraPackages;
-    extraPackages = with pkgs; [
+
+    # 32-bit compatibility for x86_64 systems
+    enable32Bit = pkgs.stdenv.hostPlatform.isx86_64;
+
+    # VA-API and VDPAU interoperability
+    extraPackages = lib.optionals (!pkgs.stdenv.hostPlatform.isAarch) (with pkgs; [
       libvdpau-va-gl
       libva-vdpau-driver
-    ];
-  } else {});
+    ]);
+
+    # Native 32-bit acceleration libraries
+    extraPackages32 = lib.optionals pkgs.stdenv.hostPlatform.isx86_64 (with pkgs.pkgsi686Linux; [
+      libva
+      libvdpau-va-gl
+      libva-vdpau-driver
+    ]);
+  };
 
 }

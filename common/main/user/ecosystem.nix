@@ -1,4 +1,4 @@
-{ pkgs, config, ... }:
+{ pkgs, lib, config, ... }:
 let
 
   # Create a set with the proper files
@@ -56,13 +56,9 @@ in
   # Enable Waydroid
   virtualisation.waydroid.enable = config.mine.services.virtual.android;
 
-  # Add packages that don't work with Home Manager
-  users.users."${config.mine.user.name}".packages = if config.mine.graphics.enable then (with pkgs; [
-
-    # Office package
-    libreoffice
-
-  ]) else [];
+  # Office software for graphical systems (Does not work with Home Manager)
+  users.users.${config.mine.user.name}.packages =
+    lib.optional config.mine.graphics.enable pkgs.libreoffice;
 
   # Configure base packages for the root user as well
   home-manager.users.root = { ... }: {
@@ -92,19 +88,16 @@ in
       templates = "${altBase}/templates";
     };
 
-    # Add OVMF path
-    xdg.configFile =
-    # Full OVMF files when the system is not minimal
-    (if ((!pkgs.stdenv.hostPlatform.isAarch) && (!config.mine.minimal)) then {
-      "virt/ovmf".source = "${pkgs.OVMFFull.fd}";
-    } else {}) //
-
-    # Link QEMU only when the system is not minimal
-    (if (!config.mine.minimal) then {
-      "virt/qemu".source = "${pkgs.qemu}/share/qemu";
-      "virt/win/qemu".source = "${pkgs.virtio-win}";
-      "virt/win/spice".source = "${pkgs.win-spice}";
-    } else {});
+    # Virtualisation firmware and guest drivers
+    xdg.configFile = lib.optionalAttrs (!config.mine.minimal) (
+      {
+        "virt/qemu".source = "${pkgs.qemu}/share/qemu";
+        "virt/win/qemu".source = pkgs.virtio-win;
+        "virt/win/spice".source = pkgs.win-spice;
+      } // lib.optionalAttrs (!pkgs.stdenv.hostPlatform.isAarch) {
+        "virt/ovmf".source = pkgs.OVMFFull.fd;
+      }
+    );
 
     # Default program configurations
     programs = programsSet //
@@ -140,12 +133,11 @@ in
 
     };
 
-    # Add Arduino libraries
-    home.file = if (
-      (!pkgs.stdenv.hostPlatform.isAarch) && (!config.mine.minimal)
-    ) then {
-      ".local/share/arduino" = { source = "${pkgs.arduino}/share/arduino"; }; }
-    else {};
+    # Arduino libraries on supported non-minimal systems
+    xdg.dataFile = lib.optionalAttrs
+      (!pkgs.stdenv.hostPlatform.isAarch && !config.mine.minimal) {
+        "arduino".source = "${pkgs.arduino}/share/arduino";
+      };
 
     # Set the state version for the user
     home.stateVersion = config.system.stateVersion;

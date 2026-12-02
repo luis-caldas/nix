@@ -18,11 +18,8 @@ let
     sha256 = "sha256-TP6Hn2n0zjI6HD6WNj9fPpjB+RdH8y2Vy/DVBHPM6QM=";
   };
 
-  # UUID
-  uuid = let
-    data = builtins.fromJSON (builtins.readFile "${src}/metadata.json");
-  in
-    data.uuid;
+  # Extension UUID from upstream metadata
+  uuid = (lib.importJSON "${src}/metadata.json").uuid;
 
 in stdenv.mkDerivation rec {
 

@@ -6,9 +6,9 @@ lib.mkIf osConfig.mine.games
 
   # Games
   home.packages = with pkgs; [
+    #
   ] ++
-  # AMD64 only games
-  (if (!pkgs.stdenv.hostPlatform.isAarch) then [
+  lib.optionals (!pkgs.stdenv.hostPlatform.isAarch) [
 
     # Dwarf Fortress  # BUG Broken
     # (pkgs.dwarf-fortress-packages.dwarf-fortress-full.override {
@@ -21,6 +21,6 @@ lib.mkIf osConfig.mine.games
     #   enableTextMode = true;
     # })
 
-  ] else []);
+  ];
 
 }

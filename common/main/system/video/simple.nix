@@ -34,6 +34,9 @@ let
   '';
 
   swayConfig = pkgs.writeText "sway-config" ''
+
+    include /etc/sway/config.d/*
+
     input type:keyboard {
       xkb_layout gb
       xkb_options ctrl:nocaps
@@ -112,35 +115,24 @@ let
     bindsym Mod4+Shift+e exit
   '';
 
-  session = pkgs.writeShellScriptBin "sway" ''
-    set -eu
-    exec ${pkgs.sway}/bin/sway --config ${swayConfig}
-  '';
-
-  desktopEntry = pkgs.makeDesktopItem {
-    name = "simple";
-    desktopName = "Simple";
-    comment = "Minimal Sway Wayland";
-    exec = "${session}/bin/sway";
-    tryExec = "${pkgs.sway}/bin/sway";
-    destination = "/share/wayland-sessions";
-  };
-
-  sessionPackage = pkgs.symlinkJoin {
-    name = "sway";
-    paths = [
-      session
-      desktopEntry
-    ];
-    passthru.providedSessions = [ "simple" ];
-  };
-
 in
 
 lib.mkIf (config.mine.graphics.enable && config.mine.graphics.simple)
 
 {
-  services.displayManager.sessionPackages = [
-    sessionPackage
-  ];
+
+  # Minimal alternative Wayland session
+  programs.sway = {
+    enable = true;
+
+    # Always use the declarative system configuration
+    extraOptions = [ "--config" "/etc/sway/config" ];
+
+    # All required utilities are referenced directly in the configuration
+    extraPackages = [];
+  };
+
+  # Sway configuration
+  environment.etc."sway/config".source = swayConfig;
+
 }

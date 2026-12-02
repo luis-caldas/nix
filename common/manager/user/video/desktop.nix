@@ -4,15 +4,15 @@ lib.mkIf osConfig.mine.graphics.enable
 
 (let
 
-  # Create reusable browser metadata
-  browsersNewInfo = map (eachBrowser: {
-    name = "browser-${eachBrowser.name}";
-    path = "${osConfig.mine.browser.name}-${eachBrowser.name}";
+  # Browser profiles with generated desktop identifiers and data directories
+  browserProfiles = map (browser: browser // {
+    desktopName = "browser-${browser.name}";
+    path = "${osConfig.mine.browser.name}-${browser.name}";
   }) osConfig.mine.browser.others;
 
-  # Join default applications with the browser configuration
+  # Default applications, using the first browser profile
   defaultApplications = osConfig.mine.graphics.applications // {
-    browser = "${(builtins.head browsersNewInfo).name}.desktop";
+    browser = "${(builtins.head browserProfiles).desktopName}.desktop";
   };
 
   # Create the full default application list
@@ -24,52 +24,43 @@ lib.mkIf osConfig.mine.graphics.enable
     )
     pkgs.reference.more.mimes));
 
-  # Create the desktop entries for all the new browsers
-  newBrowsersDesktops = (
-    # Create Chromium applications from a list
-    builtins.listToAttrs (lib.lists.imap0 (index: eachBrowser: let
-      extraBrowserInfo = builtins.elemAt browsersNewInfo index;
-      features = lib.concatStringsSep " " (
-        (lib.optional (osConfig.mine.browser.enableFlags != [])
-          "--enable-features=${pkgs.functions.validate (lib.concatStringsSep "," osConfig.mine.browser.enableFlags)}")
-        ++
-        (lib.optional (osConfig.mine.browser.disableFlags != [])
-          "--disable-features=${pkgs.functions.validate (lib.concatStringsSep "," osConfig.mine.browser.disableFlags)}")
-      );
-    in {
-      name = extraBrowserInfo.name;
-      value = {
-        name = pkgs.functions.capitaliseString (builtins.replaceStrings ["-"] [" "] extraBrowserInfo.name);
-        comment = "Browser Customized ${pkgs.functions.capitaliseString eachBrowser.name}";
-        exec = ''${pkgs.functions.validate osConfig.mine.browser.name} ${features} --class=${pkgs.functions.validate extraBrowserInfo.name} --user-data-dir=${pkgs.functions.validate config.xdg.configHome}/${pkgs.functions.validate extraBrowserInfo.path} %U'';
-        icon = osConfig.mine.browser.icon;
-        terminal = false;
-        categories = [ "Network" "WebBrowser" ];
-        settings.StartupWMClass = extraBrowserInfo.name;
-      };
-    }) osConfig.mine.browser.others)
-  );
+  # Generate desktop entries for the browser profiles
+  newBrowsersDesktops = let
 
-  # Set all the custom extensions for the browsers
+    # Chromium feature flags shared by all profiles
+    features = lib.concatStringsSep " " (
+      lib.optional (osConfig.mine.browser.enableFlags != [])
+        "--enable-features=${pkgs.functions.validate (lib.concatStringsSep "," osConfig.mine.browser.enableFlags)}"
+      ++ lib.optional (osConfig.mine.browser.disableFlags != [])
+        "--disable-features=${pkgs.functions.validate (lib.concatStringsSep "," osConfig.mine.browser.disableFlags)}"
+    );
+
+  in builtins.listToAttrs (map (browser:
+    lib.nameValuePair browser.desktopName {
+      name = pkgs.functions.capitaliseString (builtins.replaceStrings ["-"] [" "] browser.desktopName);
+      comment = "Browser Customized ${pkgs.functions.capitaliseString browser.name}";
+      exec = ''${pkgs.functions.validate osConfig.mine.browser.name} ${features} --class=${pkgs.functions.validate browser.desktopName} --user-data-dir=${pkgs.functions.validate config.xdg.configHome}/${pkgs.functions.validate browser.path} %U'';
+      icon = osConfig.mine.browser.icon;
+      terminal = false;
+      categories = [ "Network" "WebBrowser" ];
+      settings.StartupWMClass = browser.desktopName;
+    }
+  ) browserProfiles);
+
+  # Configure external extensions for each browser profile
   listBrowserExtensionFiles = let
+    updateUrl = (options.programs.chromium.extensions.type.getSubOptions []).updateUrl.default;
 
-    # Function for Chromium based browser extensions
-    extensionJson = ext: browserName: let
-      configDir = "${config.xdg.configHome}/${browserName}";
-      updateUrl = (options.programs.chromium.extensions.type.getSubOptions []).updateUrl.default;
-    in {
-      name = "${configDir}/External Extensions/${ext}.json";
-      value.text = builtins.toJSON {
-        external_update_url = updateUrl;
-      };
-    };
-
-  in lib.listToAttrs (builtins.concatLists (lib.lists.imap0
-    (index: eachBrowser: map (eachExtension:
-      extensionJson eachExtension (builtins.elemAt browsersNewInfo index).path
-    ) eachBrowser.extensions)
-    osConfig.mine.browser.others
-  ));
+  in lib.listToAttrs (lib.concatMap (browser:
+    map (extension: lib.nameValuePair
+      "${browser.path}/External Extensions/${extension}.json"
+      {
+        text = builtins.toJSON {
+          external_update_url = updateUrl;
+        };
+      }
+    ) browser.extensions
+  ) browserProfiles);
 
   # Create chromium applications for frequently used websites
   customElectron = builtins.listToAttrs (map (eachEntry: {
@@ -428,44 +419,31 @@ in {
     }) osConfig.mine.graphics.keybindings)
     # Custom keybindings for the browser
     //
-    (builtins.listToAttrs (lib.lists.imap0
-      (index: eachBrowser:
-        lib.attrsets.nameValuePair
-          "Browser ${pkgs.functions.capitaliseString eachBrowser.name}"
-          {
-            command = "${launcher} ${(builtins.elemAt browsersNewInfo index).name}.desktop";
-            binding = "${superKey}${pkgs.functions.capitaliseString eachBrowser.key}";
-          }
-      )
-      osConfig.mine.browser.others
-    ));
+    (builtins.listToAttrs (map (browser:
+      lib.nameValuePair
+        "Browser ${pkgs.functions.capitaliseString browser.name}"
+        {
+          command = "${launcher} ${browser.desktopName}.desktop";
+          binding = "${superKey}${pkgs.functions.capitaliseString browser.key}";
+        }
+    ) browserProfiles));
 
-    # Convert custom list into proper dconf
-    keybindingsList = let setNow = keybindings; in (map (key:
-      { name = key; value = builtins.getAttr key setNow; }
-    ) (builtins.attrNames setNow));
-    customKeysList = lib.lists.imap0 ( index: item:
-      let
-        customName = "custom${builtins.toString index}";
-      in {
-        name = "${keybindingsPath}/${customName}"; value = {
-          name = item.name;
-          command = item.value.command;
-          binding = item.value.binding;
-        };
-      }
-    ) keybindingsList;
-    customKeys = builtins.listToAttrs customKeysList;
+    # Generate numbered GNOME custom keybinding entries
+    customKeys = builtins.listToAttrs (lib.imap0 (index: binding:
+      lib.nameValuePair
+        "${keybindingsPath}/custom${toString index}"
+        binding
+    ) (lib.mapAttrsToList (name: value:
+      value // { inherit name; }
+    ) keybindings));
 
-    # Another entry is needed listing all the created keybindings
-    listOfEntryNames = {
-      "${startMedia}"."${keybindingsKey}" = map (eachName: "/${eachName}/") (builtins.attrNames customKeys);
-    };
+  in customKeys // {
 
-    # Join both dconfs into a single one (both the customs and the name list)
-    allCustom = customKeys // listOfEntryNames;
+    # Register all generated custom keybindings
+    ${startMedia}.${keybindingsKey} =
+      map (name: "/${name}/") (builtins.attrNames customKeys);
 
-  in allCustom)
+  })
 
   # Overwriting keybindings and setting alternatives
   (let
@@ -544,17 +522,19 @@ in {
     enable = true;
     defaultApplications = defaultMIMEs;
   };
-  # Allow the file to be forced into place
-  xdg.configFile."mimeapps.list".force = true;
 
-  # Terminal spacing
-  xdg.configFile."gtk-4.0/gtk.css".text = ''
-    vte-terminal {
-      padding: 2em;
-    }
-  '';
+  xdg.configFile = listBrowserExtensionFiles // {
 
-  # All the browser extensions links
-  home.file = listBrowserExtensionFiles;
+    # Allow managed MIME associations to replace existing files
+    "mimeapps.list".force = true;
+
+    # Terminal spacing
+    "gtk-4.0/gtk.css".text = ''
+      vte-terminal {
+        padding: 2em;
+      }
+    '';
+
+  };
 
 })

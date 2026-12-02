@@ -11,10 +11,11 @@ let
     else
       [];
 
-  # Load packages using the supplied package scope
-  packageFiles = path: scope:
-    lib.genAttrs (listDirs path) (name:
-      lib.callPackageWith scope (path + "/${name}") {});
+  # Load custom packages into a shared dependency scope
+  packageFiles = path: packages:
+    lib.makeScope packages.newScope (self:
+      lib.genAttrs (listDirs path) (name:
+        self.callPackage (path + "/${name}") {}));
 
   folders = {
     stable = ./stable;
@@ -22,12 +23,9 @@ let
     options = ./options;
   };
 
-  # Allow custom packages to reference other packages in the same scope
-  stablePackages = packageFiles folders.stable
-    (pkgs // stablePackages);
-
-  unstablePackages = packageFiles folders.unstable
-    ((pkgs.unstable or {}) // unstablePackages);
+  # Independent stable and unstable package scopes
+  stablePackages = packageFiles folders.stable pkgs;
+  unstablePackages = packageFiles folders.unstable pkgs.unstable;
 
 in {
 

@@ -65,7 +65,6 @@ in pkgs.dockerTools.buildImage {
 
   # Naming
   name = "${information.repo}/asterisk";
-  created = information.when;
 
   # Base image
   fromImage = baseImage;

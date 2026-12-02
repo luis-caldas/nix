@@ -7,11 +7,7 @@
     # The boot options be it MBR GRUB or EFI
     boot = {
 
-      secure = mkOption {
-        description = "Use Secure Boot.";
-        type = bool;
-        default = false;
-      };
+      secure = mkEnableOption "Secure Boot";
 
       efi = mkOption {
         description = "Use EFI for boot.";
@@ -19,11 +15,7 @@
         default = true;
       };
 
-      grub = mkOption {
-        description = "Use GRUB for boot, otherwise systemd boot is used.";
-        type = bool;
-        default = false;
-      };
+      grub = mkEnableOption "GRUB instead of systemd-boot";
 
       timeout = mkOption {
         description = "Timeout for boot entry selection.";
@@ -43,29 +35,13 @@
         default = [ "nodev" ];
       };
 
-      prober = mkOption {
-        description = "Probe disks for operating systems in GRUB.";
-        type = bool;
-        default = false;
-      };
+      prober = mkEnableOption "GRUB operating system probing";
 
-      tune = mkOption {
-        description = "Play a tune in GRUB.";
-        type = bool;
-        default = false;
-      };
+      tune = mkEnableOption "GRUB startup tune";
 
-      top = mkOption {
-        description = "Initialise `top` on TTY8.";
-        type = bool;
-        default = false;
-      };
+      top = mkEnableOption "System resource monitoring on TTY7";
 
-      override = mkOption {
-        description = "Do not configure boot.";
-        type = bool;
-        default = false;
-      };
+      override = mkEnableOption "Overriding the default boot configuration";
 
     };
 
@@ -119,23 +95,9 @@
         default = [];
       };
 
-      admin = mkOption {
-        description = "Enable the `sudo` command for the user.";
-        type = bool;
-        default = false;
-      };
+      admin = mkEnableOption "Administrative privileges";
 
-      pass = mkOption {
-        description = "Default password for the user.";
-        type = str;
-        default = "functional";
-      };
-
-      autologin = mkOption {
-        description = "Enable TTY autologin for the user.";
-        type = bool;
-        default = false;
-      };
+      autologin = mkEnableOption "TTY autologin";
 
       # Git configuration
       git = {
@@ -293,11 +255,13 @@
 
       simple = mkEnableOption "Simpler Interface";
 
-      cloud = mkOption {
-        description = "Enable Nextcloud Client at startup.";
+      autologin = mkOption {
+        description = "Automatically log into the graphical desktop.";
         type = bool;
-        default = false;
+        default = true;
       };
+
+      cloud = mkEnableOption "Nextcloud Client at startup";
 
       sunshine = mkOption {
         description = "Remote access.";
@@ -477,7 +441,21 @@
 
       keybindings = mkOption {
         description = "Extra keybindings to launch applications, which can be generic application names.";
-        type = attrsOf (oneOf [ str (attrsOf str) ]);
+        type = attrsOf (oneOf [
+          str
+          (submodule {
+            options = {
+              key = mkOption {
+                description = "Keyboard shortcut.";
+                type = str;
+              };
+              command = mkOption {
+                description = "Command to execute.";
+                type = str;
+              };
+            };
+          })
+        ]);
         default = {
           terminal = { key = "Return"; command = "kgx"; };
           files = { key = "E"; command = "nautilus --new-window"; };
@@ -557,7 +535,23 @@
 
       others = mkOption {
         description = "Extensions for specific installations.";
-        type = listOf attrs;
+        type = nonEmptyListOf (submodule {
+          options = {
+            name = mkOption {
+              description = "Browser profile name.";
+              type = str;
+            };
+            extensions = mkOption {
+              description = "Additional extensions for this profile.";
+              type = listOf str;
+              default = [];
+            };
+            key = mkOption {
+              description = "Keyboard shortcut for this profile.";
+              type = str;
+            };
+          };
+        });
         default = [
 
           # The main installation
@@ -570,13 +564,11 @@
 
           # The persistent installation
           { name = "persistent";
-            extensions = [];
             key = "M";
           }
 
           # The unchanged installation
           { name = "normal";
-            extensions = [];
             key = "B";
           }
 
@@ -585,7 +577,24 @@
 
       apps = mkOption {
         description = "Extra applications that use the browser.";
-        type = listOf (attrsOf str);
+        type = listOf (submodule {
+          options = {
+            name = mkOption {
+              description = "Application name.";
+              type = str;
+            };
+
+            icon = mkOption {
+              description = "Application icon.";
+              type = str;
+            };
+
+            url = mkOption {
+              description = "Application URL.";
+              type = str;
+            };
+          };
+        });
         default = [
           { name = "deck"; icon = "plan"; url = "https://luis-caldas.github.io/redirector"; }
           { name = "whatsapp"; icon = "whatsapp"; url = "https://web.whatsapp.com"; }

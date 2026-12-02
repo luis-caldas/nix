@@ -4,9 +4,6 @@
   # Containers #
   ##############
 
-  # Helpers
-  apps = [ "whats" "discord" "telegram" "slack" "signal" "meta" "line" "sms" ];
-
   # Shared information
   shared = {
 
@@ -93,9 +90,7 @@ in {
 
   # Modules
   boot.initrd.availableKernelModules = [ "nvme" "xhci_pci" "ahci" "sd_mod" "sr_mod" ];
-  boot.initrd.kernelModules = [ ];
   boot.kernelModules = [ "kvm-amd" ];
-  boot.extraModulePackages = [ ];
 
   # Encryption
   boot.zfs.requestEncryptionCredentials = true;
@@ -258,17 +253,12 @@ in {
 
   # Set up ZFS ZED
   services.zfs.zed = {
-    enableMail = false;
+    # Send notifications through the system sendmail provider
+    enableMail = true;
     settings = {
       ZED_DEBUG_LOG = "/tmp/zed.debug.log";
 
       ZED_EMAIL_ADDR = [ "root" ];
-
-      # cat is needed to read stdin
-      ZED_EMAIL_PROG = "${pkgs.writeShellScript "zed-email" ''
-        cat <(echo -e "Subject: ''${1}\r\n") - | "${pkgs.msmtp}/bin/msmtp" "''${2}"
-      ''}";
-      ZED_EMAIL_OPTS = "'@SUBJECT@' '@ADDRESS@'";
 
       ZED_NOTIFY_INTERVAL_SECS = 3600;
       ZED_NOTIFY_VERBOSE = true;

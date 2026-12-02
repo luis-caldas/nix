@@ -13,14 +13,12 @@
             { source = directorySource + "/" + name; }
           ) (builtins.readDir directorySource);
 
-        # Capitalise the first character of each space separated word
+        # Capitalise each word while preserving existing casing and spacing
         capitaliseString = inputString:
-          lib.concatStringsSep " " (map (word: let
-            characters = lib.stringToCharacters word;
-          in
-            lib.toUpper (builtins.head characters)
-            + lib.concatStrings (builtins.tail characters)
-          ) (lib.splitString " " inputString));
+          lib.concatMapStringsSep " " (word:
+            lib.toUpper (builtins.substring 0 1 word)
+            + builtins.substring 1 (-1) word
+          ) (lib.splitString " " inputString);
 
         # Generate a deterministic MAC address while preserving the prefix
         spoofMAC = hostname: number: start: let

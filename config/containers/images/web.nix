@@ -31,7 +31,6 @@ in pkgs.dockerTools.buildImage {
 
   # Naming
   name = newName;
-  created = information.when;
 
   # Use the base image
   fromImage = baseImage;

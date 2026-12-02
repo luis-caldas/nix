@@ -3,10 +3,9 @@
 
   # Configure sudo to work the way I want
   security.sudo = {
-    enable = true;
+    enable = false;
+    wheelNeedsPassword = true;
     extraConfig = ''
-      %wheel	ALL=(ALL:ALL)	 ALL
-
       Defaults !mail_always
       Defaults !mail_badpass
       Defaults !mail_no_host

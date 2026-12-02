@@ -308,7 +308,7 @@ let
   ];
 
 in {
-  home.packages = lib.lists.flatten [
+  home.packages = lib.concatLists [
     basePackages
     developmentPackages
     # Packages for non minimal systems

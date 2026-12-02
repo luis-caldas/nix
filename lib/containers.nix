@@ -61,10 +61,28 @@
                 (_: network: ((network.external or false) == true) == external)
                 (project.settings.networks or {}));
 
-            # Map each native network to its owning project
-            owners = lib.concatMapAttrs (name: project:
+            # Ensure each native network belongs to exactly one project
+            owners = lib.zipAttrsWith (network: names:
+              if builtins.length names == 1 then
+                builtins.head names
+              else
+                throw "Network '${network}' has multiple owners: ${lib.concatStringsSep ", " names}"
+            ) (lib.mapAttrsToList (name: project:
               lib.genAttrs (networksByType false project) (_: name)
+            ) projects);
+
+            # Resolve external networks to their owning projects
+            dependencies = lib.mapAttrs (name: project:
+              lib.unique (map (network:
+                owners.${network} or
+                  (throw "Project '${name}' requires unowned network '${network}'")
+              ) (networksByType true project))
             ) projects;
+
+            # Detect circular project dependencies
+            dependencyOrder = lib.toposort
+              (before: after: builtins.elem before dependencies.${after})
+              (builtins.attrNames projects);
 
             serviceData = {
               unitConfig = {
@@ -80,18 +98,21 @@
             };
 
           in
-            builtins.mapAttrs (_: project: let
-
-              # Multiple external networks may belong to the same project.
-              required = lib.unique (map (network: owners.${network})
-                (networksByType true project));
-
-            in
-              serviceData // lib.optionalAttrs (required != []) rec {
-                requires = map (name: "${name}.service") required;
-                after = requires;
-              }
-            ) projects;
+          # Validate ownership and dependencies before generating systemd units
+          builtins.deepSeq owners (
+            builtins.deepSeq dependencies (
+              if dependencyOrder ? cycle then
+                throw "Circular container dependencies: ${lib.concatStringsSep " -> " dependencyOrder.cycle}"
+              else
+                lib.mapAttrs (_: required:
+                  serviceData // lib.optionalAttrs (required != []) rec {
+                    requires = map (name: "${name}.service") required;
+                    after = requires;
+                    partOf = requires;
+                  }
+                ) dependencies
+            )
+          );
 
           # Generate names recursively flattening lists named after the
           # simplifier and omitting it from the immediate parent or final name

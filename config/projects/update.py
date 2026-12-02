@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 
 import os
+import re
 import sys
 import json
 import subprocess
@@ -147,12 +148,14 @@ def main():
             # Generate hash command
             hashCommand = "nix-prefetch-url --unpack https://github.com/%s/%s/archive/%s.tar.gz" % (USER_NAME, eachProject, lastCommitHash)
 
-            # Run command and get output# Run command and get output
+            # Run command and get output
             shaResult = subprocess.run(hashCommand.split(" "), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
             shaHash = shaResult.stdout.decode("utf-8").strip()
 
             # Skip the project if the hash could not be acquired
-            if shaResult.returncode != 0 or len(shaHash) != HASH_LENGTH:
+            if shaResult.returncode != 0 or not re.fullmatch(
+                r"[0123456789abcdfghijklmnpqrsvwxyz]{52}", shaHash
+            ):
                 print(errorString % ("Could not acquire hash for %s" % eachProject))
                 continue
 

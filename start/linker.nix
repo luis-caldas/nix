@@ -2,11 +2,7 @@
 let
 
   # Extract this version from Nixpkgs
-  version = let
-    versionList = lib.splitString "." lib.version;
-  in builtins.elemAt versionList 0 +
-    "." +
-    builtins.elemAt versionList 1;
+  version = lib.versions.majorMinor lib.version;
 
   # Home Manager
   homeManager = builtins.fetchTarball {
@@ -20,6 +16,11 @@ let
     url = "https://github.com/nix-community/lanzaboote/archive/v${version}.tar.gz";
     sha256 = "sha256:17srvx92f0xymayfislm5d87bjd6n1p80s350my8si737iaa16a4";
   })) { inherit pkgs; };
+
+  # Recursively discover Nix modules
+  listModules = directory:
+    lib.filter (path: lib.hasSuffix ".nix" (toString path))
+      (lib.filesystem.listFilesRecursive directory);
 
 in {
 
@@ -37,7 +38,7 @@ in {
 
   ]
   # Remaining files
-  ++ (lib.filesystem.listFilesRecursive ../common/main);
+  ++ listModules ../common/main;
 
   # Set Home Manager to use global pkgs
   home-manager.useGlobalPkgs = true;
@@ -46,7 +47,7 @@ in {
   home-manager.users."${config.mine.user.name}" = { ... }: {
 
     # Default imports for Home Manager
-    imports = lib.filesystem.listFilesRecursive ../common/manager;
+    imports = listModules ../common/manager;
 
   };
 

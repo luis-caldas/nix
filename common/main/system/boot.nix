@@ -28,13 +28,13 @@ let
     gfxpayloadBios = "text";
     gfxpayloadEfi = "text";
 
-    # Set GRUB to console mode
-    extraConfig = "
+    # Use console mode with an optional startup tune
+    extraConfig = ''
       terminal_input console
       terminal_output console
-    " +
-    # Add a custom tune to the start if set
-    (if config.mine.boot.tune then "play 600 440 1 220 1 880 1 0 1 880 2" else "");
+    '' + lib.optionalString config.mine.boot.tune ''
+      play 600 440 1 220 1 880 1 0 1 880 2
+    '';
 
     # Default GRUB entry
     default = config.mine.boot.default;

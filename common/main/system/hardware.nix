@@ -11,9 +11,6 @@
   # The uaccess tags do not work above priority 73, these extra rules are 99
   services.udev.extraRules = ''
 
-    # ZFS scheduler fix
-    ACTION=="add|change", KERNEL=="sd[a-z]*[0-9]*|mmcblk[0-9]*p[0-9]*|nvme[0-9]*n[0-9]*p[0-9]*", ENV{ID_FS_TYPE}=="zfs_member", ATTR{../queue/scheduler}="none"
-
     # Custom temperature sensor permissions
     KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="e025", MODE="0660", GROUP="plugdev"
 

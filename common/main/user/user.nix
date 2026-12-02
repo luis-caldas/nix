@@ -4,8 +4,8 @@
   # Make users mutable
   users.mutableUsers = true;
 
-  # Automatic login
-  services.getty.autologinUser = if config.mine.user.autologin then config.mine.user.name else null;
+  # Automatic TTY login
+  services.getty.autologinUser = lib.mkIf config.mine.user.autologin config.mine.user.name;
 
   # My user
   users.groups."${config.mine.user.name}".gid = config.mine.user.gid;
@@ -19,33 +19,39 @@
     # Primary group
     group = config.mine.user.name;
 
-    # Give extra groups to the user
-    extraGroups = [ "networkmanager"  ] ++
-                  # Access to udev rule groups
-                  [ "plugdev" "dialout" ]++
-      (if config.mine.user.admin                 then [ "wheel"
-                                                        "input"
-                                                        "kvm"
-                                                        "disk" "floppy" "optical" "storage"
-                                                      ] else []) ++
-      (if config.mine.audio                      then [ "audio" ]              else []) ++
-      (if config.mine.graphics.enable            then [ "video" "wireshark" ]  else []) ++
-      (if (config.mine.services.docker.enable
-        && config.mine.services.docker.manager)  then [ "docker" ]             else []) ++
-      (if (config.mine.services.virtual.enable
-        && config.mine.services.virtual.manager) then [ "libvirtd" ]           else []) ++
-      (if config.mine.services.printing          then [ "scanner" "lp" ]       else []) ++
-      (if (!pkgs.stdenv.hostPlatform.isAarch)    then [ "adbusers" ]           else []) ++
-      config.mine.user.groups;
+    # Supplementary groups based on enabled system features
+    extraGroups = [
+      "networkmanager"
+      "plugdev"
+      "dialout"
+    ]
+      # Administrative access
+      ++ lib.optionals config.mine.user.admin [
+        "wheel" "input" "kvm"
+        "disk" "floppy" "optical" "storage"
+      ]
+      # Hardware access
+      ++ lib.optional config.mine.audio "audio"
+      ++ lib.optionals config.mine.graphics.enable [ "video" "wireshark" ]
+      ++ lib.optionals config.mine.services.printing [ "scanner" "lp" ]
+      ++ lib.optional (!pkgs.stdenv.hostPlatform.isAarch) "adbusers"
+      # Virtualisation management
+      ++ lib.optional (
+        config.mine.services.docker.enable &&
+        config.mine.services.docker.manager
+      ) "docker"
+      ++ lib.optional (
+        config.mine.services.virtual.enable &&
+        config.mine.services.virtual.manager
+      ) "libvirtd"
+      # Additional system-specific groups
+      ++ config.mine.user.groups;
 
     # Set the custom UID
     uid = config.mine.user.uid;
 
     # Keys
     openssh.authorizedKeys.keys = pkgs.reference.keys;
-
-    # Set the user to the first default uid
-    initialPassword = config.mine.user.pass;
 
   };
 

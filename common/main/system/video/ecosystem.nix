@@ -35,10 +35,15 @@ lib.mkIf config.mine.graphics.enable
     # All extensions should be open source and checked
     extensions = config.mine.browser.common;
 
-    # Extra options using policy
+    # Managed policies (enforced)
     extraOpts = pkgs.reference.more.chromium.policies.managed // config.mine.browser.policies;
 
+    # Recommended policies (user overridable)
+    # extraOptsRecommended = pkgs.reference.more.chromium.policies.recommended;
+
   };
+
+  # TODO 26.11 extraOptsRecommended
 
   # Add recommended policies as well
   environment.etc."chromium/policies/recommended/default.json".text = builtins.toJSON {};

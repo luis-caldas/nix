@@ -20,76 +20,40 @@ let
       config = config.nixpkgs.config;
     };
 
-  # Get the system architecture and throw an error if it is not supported
-  systemArch = with pkgs.stdenv.hostPlatform; let
-    # Test the supported systems
-    supportedSystems = [
-      # Test if x86
-      isx86
-      # Test if arm
-      isAarch
-    ];
-    # Check whether the entry is valid
-    valid = builtins.elem true supportedSystems;
-  in if valid then
-    parsed.cpu.arch
-  else
-    throw "The CPU architecture ${parsed.cpu.arch} is not supported";
+  # Restrict supported architectures to x86 and ARM
+  systemArch = with pkgs.stdenv.hostPlatform;
+    if isx86 || isAarch then
+      parsed.cpu.arch
+    else
+      throw "The CPU architecture ${parsed.cpu.arch} is not supported";
 
   # Import all extra configuration files
   extraConfigurations = let
+    directory = ../config/extra;
+    # Select regular JSON files
+    files = lib.filterAttrs
+      (name: type: type == "regular" && lib.hasSuffix ".json" name)
+      (builtins.readDir directory);
+  in lib.mapAttrs'
+    (name: _: lib.nameValuePair
+      (lib.removeSuffix ".json" name)
+      (lib.importJSON (directory + "/${name}")))
+    files;
 
-    # Constants
-    configurationsFolder = ../config/extra;
-    extensions = ".json";
-
-    # Get all the files in the directory with the extension
-    allFiles = lib.attrsets.filterAttrs
-      (name: value: value == "regular" && lib.strings.hasSuffix extensions name)
-      (builtins.readDir configurationsFolder);
-
-    # Read all files into a large attribute set
-    allFilesContents = lib.attrsets.mapAttrs'
-      (name: value:
-        lib.attrsets.nameValuePair
-        (lib.strings.removeSuffix extensions name)
-        (builtins.fromJSON (builtins.readFile (configurationsFolder + ("/" + name))))
-      )
-      allFiles;
-
-  in
-    allFilesContents;
-
-  # Extract only the needed projects
+  # Load selected personal projects using their pinned revisions
   myProjects = let
+    hashes = lib.importJSON ../config/projects/hashes.json;
+    names = (lib.importJSON ../config/projects/list.json).projects;
 
-    # List of projects and hashes
-    allProjects = builtins.fromJSON (builtins.readFile (../config/projects + "/hashes.json"));
-    # List of project names
-    allProjectNames = builtins.fromJSON (builtins.readFile (../config/projects + "/list.json"));
-
-  in builtins.listToAttrs (map (
-    eachProjectName: let
-
-      # Remove only a leading "my" from the name
-      fixedName =
-        if lib.strings.hasPrefix "my" eachProjectName then
-          lib.strings.removePrefix "my" eachProjectName
-        else
-          eachProjectName;
-
-    in {
-      name = fixedName;
-      value = pkgs.fetchFromGitHub {
-        name = fixedName;
-        owner = ownerName;
-        repo = eachProjectName;
-        rev = allProjects."${eachProjectName}".commit;
-        sha256 = allProjects."${eachProjectName}".sha256;
-      };
-    }
-
-  ) allProjectNames.projects);
+  in lib.genAttrs' names (repo: let
+    # Remove the leading text from the local project name
+    name = lib.removePrefix "my" repo;
+  in lib.nameValuePair name (pkgs.fetchFromGitHub {
+    inherit name repo;
+    owner = ownerName;
+    rev = hashes.${repo}.commit;
+    sha256 = hashes.${repo}.sha256;
+  }));
 
   # My own keys
   keys = let
@@ -107,11 +71,6 @@ let
     file = "${package}/share/fonts/truetype/CourierPrime-Bold.ttf";
     name = "Courier Prime";
   };
-
-  # Build the system path
-  systemPath = ../systems + ("/" + systemName);
-  # Save the name of the default file
-  defaultSystemFile = "default.nix";
 
   # Create the verbose string
   verboseString = "building for ${systemName} @ ${systemArch} - ${systemVersion} - ${systemId}";
@@ -136,8 +95,8 @@ in {
     # Extra packages and options
     ../pkgs
 
-    # Import the default system file
-    (systemPath + ("/" + defaultSystemFile))
+    # Import the selected system configuration
+    (../systems + "/${systemName}")
 
   ];
 

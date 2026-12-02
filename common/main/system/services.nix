@@ -20,12 +20,13 @@
     nssmdns4 = true;
   };
 
-  # Remote access
-  services.sunshine = lib.mkIf config.mine.graphics.sunshine {
-    enable = true;
-    autoStart = false;
-    capSysAdmin = true;
-  };
+  # Remote desktop streaming on graphical systems
+  services.sunshine = lib.mkIf
+    (config.mine.graphics.enable && config.mine.graphics.sunshine) {
+      enable = true;
+      autoStart = false;
+      capSysAdmin = true;
+    };
 
   # Setup ProxyChains
   programs.proxychains = {
@@ -91,21 +92,19 @@
       CreateIPPPrinterQueues All
       CreateIPPPrinterQueues driverless
     ";
-    # All the available drivers
+    # Printer drivers for supported architectures
     drivers = with pkgs; [
-        cups-zj-58
-        brlaser
-        gutenprint
-      ] ++
-      # GutenPrint for supported architecture
-      (if pkgs.stdenv.hostPlatform.isx86_64 then [
-        gutenprintBin
-      ] else []) ++
-      # Brother drivers for supported architectures
-      (if (!pkgs.stdenv.hostPlatform.isAarch) then [
+      cups-zj-58
+      brlaser
+      gutenprint
+    ]
+      # Proprietary Gutenprint drivers
+      ++ lib.optional stdenv.hostPlatform.isx86_64 gutenprintBin
+      # Brother generic drivers
+      ++ lib.optionals (!stdenv.hostPlatform.isAarch) [
         brgenml1lpr
         brgenml1cupswrapper
-      ] else []);
+      ];
   };
 
   # Scanning

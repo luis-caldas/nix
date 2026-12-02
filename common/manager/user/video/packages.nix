@@ -45,8 +45,6 @@ let
     seahorse
     # Tools
     gnome-tweaks
-    # Themes
-    gnome-themes-extra
   ];
 
   gnomeExtraPackages = with pkgs; [
@@ -158,7 +156,6 @@ let
     # Disk
     gparted
     # Terminal
-    alacritty
     cool-retro-term
     # Clipboard
     wl-clipboard
@@ -179,7 +176,6 @@ let
     zbar
     # Video player
     vlc
-    mpv
     celluloid
     # Casting
     catt
@@ -382,7 +378,7 @@ let
 
 in
   lib.mkIf osConfig.mine.graphics.enable {
-    home.packages = lib.lists.flatten [
+    home.packages = lib.concatLists [
       gnomeDefaultPackages
       gnomeExtraPackages
       gnomeExtensionPackages

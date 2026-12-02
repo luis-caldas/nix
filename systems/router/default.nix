@@ -86,10 +86,8 @@ in {
 
   # Startup modules
   boot.initrd.availableKernelModules = [ "nvme" "xhci_pci" "ahci" "usbhid" "usb_storage" "sd_mod" "vfio-pci" ];
-  boot.initrd.kernelModules = [ ];
   boot.kernelParams = [ "pcie_aspm=off" "amd_iommu=on" "iommu=pt" "pci=noaer" ];
   boot.kernelModules = [ "kvm-amd" ];
-  boot.extraModulePackages = [ ];
 
   # Encryption
   boot.zfs.requestEncryptionCredentials = true;
@@ -364,9 +362,6 @@ in {
   ##################
   # Virtualisation #
   ##################
-
-  # Virtualisation options
-  virtualisation.libvirtd.onShutdown = "shutdown";
 
   # Arion
   virtualisation.arion.projects = builtProjects;

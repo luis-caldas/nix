@@ -4,7 +4,6 @@ let
   # All information passed on
   information = {
     repo = "local";
-    when = "now";
   };
 
   # A base image for all the custom images that will be built on top of it
@@ -12,7 +11,6 @@ let
 
     # Names
     name = "${information.repo}/base";
-    created = information.when;
 
     # Packages needed for the image
     copyToRoot = with pkgs; [
@@ -52,10 +50,10 @@ let
   # Path to all the images
   imagesPath = ./images;
 
-  # Create a list with all the image files for each container
-  allImages = builtins.attrNames (
-    lib.attrsets.filterAttrs (name: value: value == "regular") (builtins.readDir imagesPath)
-  );
+  # Discover container image definitions
+  allImages = lib.filterAttrs
+    (name: type: type == "regular" && lib.hasSuffix ".nix" name)
+    (builtins.readDir imagesPath);
 
 in {
 
@@ -72,11 +70,14 @@ in {
     # The overlay
     (final: prev: {
 
-      # All the images
-      containers = builtins.listToAttrs (map (eachFile: {
-        name = lib.strings.removeSuffix ".nix" eachFile;
-        value = import (imagesPath + ("/" + eachFile)) (args // { inherit baseImage information; });
-      }) allImages);
+      # Load container images by their filename
+      containers = lib.mapAttrs' (name: _:
+        lib.nameValuePair
+          (lib.removeSuffix ".nix" name)
+          (import (imagesPath + "/${name}") (args // {
+            inherit baseImage information;
+          }))
+      ) allImages;
 
     })
 
