@@ -132,6 +132,12 @@ let
         else 1
     );
 
+    # Validate and escape values used in unquoted desktop entry arguments
+    validate = value:
+      if builtins.match "[a-zA-Z0-9._/:=,+@%-]+" value != null
+      then builtins.replaceStrings ["%"] ["%%"] value
+      else throw "Invalid desktop entry value: ${value}";
+
   };
 
 in {

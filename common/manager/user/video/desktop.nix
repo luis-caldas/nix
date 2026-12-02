@@ -4,9 +4,6 @@ lib.mkIf osConfig.mine.graphics.enable
 
 (let
 
-  # Get the default browser
-  mainBrowser = (builtins.head osConfig.mine.browser.others).name;
-
   # Create reusable browser metadata
   browsersNewInfo = map (eachBrowser: {
     name = "browser-${eachBrowser.name}";
@@ -34,17 +31,17 @@ lib.mkIf osConfig.mine.graphics.enable
       extraBrowserInfo = builtins.elemAt browsersNewInfo index;
       features = lib.concatStringsSep " " (
         (lib.optional (osConfig.mine.browser.enableFlags != [])
-          "--enable-features=${lib.concatStringsSep "," osConfig.mine.browser.enableFlags}")
+          "--enable-features=${pkgs.functions.validate (lib.concatStringsSep "," osConfig.mine.browser.enableFlags)}")
         ++
         (lib.optional (osConfig.mine.browser.disableFlags != [])
-          "--disable-features=${lib.concatStringsSep "," osConfig.mine.browser.disableFlags}")
+          "--disable-features=${pkgs.functions.validate (lib.concatStringsSep "," osConfig.mine.browser.disableFlags)}")
       );
     in {
       name = extraBrowserInfo.name;
       value = {
         name = pkgs.functions.capitaliseString (builtins.replaceStrings ["-"] [" "] extraBrowserInfo.name);
         comment = "Browser Customized ${pkgs.functions.capitaliseString eachBrowser.name}";
-        exec = ''${osConfig.mine.browser.name} ${features} --class="${extraBrowserInfo.name}" --user-data-dir="${config.xdg.configHome}/${extraBrowserInfo.path}" %U'';
+        exec = ''${pkgs.functions.validate osConfig.mine.browser.name} ${features} --class=${pkgs.functions.validate extraBrowserInfo.name} --user-data-dir=${pkgs.functions.validate config.xdg.configHome}/${pkgs.functions.validate extraBrowserInfo.path} %U'';
         icon = osConfig.mine.browser.icon;
         terminal = false;
         categories = [ "Network" "WebBrowser" ];
@@ -68,25 +65,19 @@ lib.mkIf osConfig.mine.graphics.enable
     };
 
   in lib.listToAttrs (builtins.concatLists (lib.lists.imap0
-    (index: eachExtendedBrowser: map (eachExtension:
+    (index: eachBrowser: map (eachExtension:
       extensionJson eachExtension (builtins.elemAt browsersNewInfo index).path
-      # Add default extensions to the system specific extensions
-    ) eachExtendedBrowser.extensions)
-    (
-      # Filter all the browsers with empty extension lists
-      builtins.filter
-      (eachBrowser: eachBrowser.extensions != [])
-      osConfig.mine.browser.others
-    )
+    ) eachBrowser.extensions)
+    osConfig.mine.browser.others
   ));
 
-  # Create Electron applications for frequently used websites
+  # Create chromium applications for frequently used websites
   customElectron = builtins.listToAttrs (map (eachEntry: {
     name = eachEntry.name;
     value = rec {
       name = pkgs.functions.capitaliseString (builtins.replaceStrings ["-"] [" "] eachEntry.name);
       comment = "${name} web page running as an application";
-      exec = ''${osConfig.mine.browser.name} --user-data-dir="${config.xdg.configHome}/browser-apps/${eachEntry.name}" --profile-directory="${eachEntry.name}" --app="${eachEntry.url}"'';
+      exec = ''${pkgs.functions.validate osConfig.mine.browser.name} --user-data-dir=${pkgs.functions.validate config.xdg.configHome}/browser-apps/${pkgs.functions.validate eachEntry.name} --profile-directory=${pkgs.functions.validate eachEntry.name} --app=${pkgs.functions.validate eachEntry.url}'';
       icon = eachEntry.icon;
       terminal = false;
       categories = [ "Network" "WebBrowser" ];
