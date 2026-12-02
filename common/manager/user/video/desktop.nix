@@ -290,6 +290,15 @@ in {
 
   in buildFull {
 
+    appindicator = {
+      custom-icons =
+        map lib.hm.gvariant.mkTuple [
+          [ "Teams for Linux_status_icon_1" "teams-for-linux-tray" "teams-tray-activity" ]
+          [ "teams-for-linux_status_icon_1" "teams-for-linux-tray" "teams-tray-activity" ]
+          [ "Webex" "sparklogosmall" "sparklogosmall" ]
+        ];
+    };
+
     clipboard-indicator = {
       display-mode = 0;
       cache-size = 128;

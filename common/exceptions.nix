@@ -79,6 +79,44 @@
 
   ];
 
+  #############
+  # Overrides #
+  #############
+
+  nixpkgs.overlays = let
+
+    overrides = final: prev: {
+
+      # Omnissa
+      omnissa-horizon-client = prev.omnissa-horizon-client.override {
+        buildFHSEnv = args: prev.buildFHSEnv (args // {
+          profile = (args.profile or "") + ''
+            export TMPDIR=/tmp
+          '';
+        });
+        makeDesktopItem = args: prev.makeDesktopItem (args // {
+          icon = "pcloud";
+        });
+      };
+
+      # WebEx
+      webex = prev.webex.overrideAttrs (old: {
+        postFixup = (old.postFixup or "") + ''
+          sed -i 's|^Icon=.*|Icon=sparklogosmall|' \
+            "$out/share/applications/webex.desktop"
+        '';
+      });
+
+    };
+
+  in lib.mkAfter [
+    (final: prev: (overrides final prev) // {
+      # Mirror the package overrides to unstable
+      unstable = prev.unstable.extend overrides;
+    })
+  ];
+
+
   # !!!!!!!!!!!!!! #
   # Unsafe Section #
   # !!!!!!!!!!!!!! #
