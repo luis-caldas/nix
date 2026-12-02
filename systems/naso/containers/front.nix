@@ -16,7 +16,7 @@ let
     networks.cloud.default
     # Download
     networks.download.torrent
-    networks.download.usenet
+    # networks.download.usenet
     networks.download.clearnet
     networks.download.arr
     # Git

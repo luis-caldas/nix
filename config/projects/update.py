@@ -31,7 +31,8 @@ def main():
     cleanNames = []
 
     # Import the list of my projects
-    myProjects = json.load(open(os.path.join(LOCATION, NEEDED_PROJECTS_FILE), 'r'))
+    with open(os.path.join(LOCATION, NEEDED_PROJECTS_FILE), 'r') as file:
+        myProjects = json.load(file)
 
     # For verbose
     infoString = "[ ! ] - %s"
@@ -56,7 +57,8 @@ def main():
             reposURL = "https://api.github.com/users/%s/repos?per_page=%d&page=%d" % (USER_NAME, PER_PAGE, pagIndex)
 
             # Get all repos
-            repos = json.load(urllib.request.urlopen(reposURL))
+            with urllib.request.urlopen(reposURL) as response:
+                repos = json.load(response)
 
             # Check if list is empty
             if repos:
@@ -106,24 +108,16 @@ def main():
             cleanNames = crossedNames
 
     # Verbose
-    infoString = "[ ! ] - %s"
     namesNumber = len(cleanNames)
     print( infoString % ("Found %d project%s..." % (namesNumber, 's' if namesNumber > 1 else '')) )
     print( infoString % "Acquiring information" )
 
-    # Counter for projects acquired
-    counterProjs = 0
-    def printI(numberIn, maxNumber):
-        maxSize = len(str(maxNumber))
-        print( infoString % (
-            ("Loading Projects... (%%%dd / %%d)" % maxSize) % (
-                numberIn,
-                maxNumber
-            )
-        ) , end='\r')
+    # Get maximum width of project counter
+    maxSize = len(str(namesNumber))
 
     # Import old project
-    oldProjects = json.load(open(os.path.join(LOCATION, PROJECTS_FILE_NAME), 'r'))
+    with open(os.path.join(LOCATION, PROJECTS_FILE_NAME), 'r') as file:
+        oldProjects = json.load(file)
 
     # Create object that is going to house all new projects
     newProjects = dict()
@@ -132,32 +126,44 @@ def main():
     try:
 
         # Iterate and get commits
-        for eachProject in sorted(cleanNames):
+        for counterProjs, eachProject in enumerate(sorted(cleanNames), start=1):
 
             # Get commit info
             projURL = "https://api.github.com/repos/%s/%s/branches" % (USER_NAME, eachProject)
 
+            # Extract possible branches
+            with urllib.request.urlopen(projURL) as response:
+                possibleBranches = [each for each in json.load(response) if each["name"] in REPOS_BRANCH]
+
+            # Skip the project if no matching branch was found
+            if not possibleBranches:
+                print(errorString % ("Could not find branch for %s" % eachProject))
+                continue
+
             # Extract chosen branch and last commit hash
-            chosenBranch = [each for each in json.load(urllib.request.urlopen(projURL)) if each["name"] in REPOS_BRANCH].pop()
+            chosenBranch = possibleBranches.pop()
             lastCommitHash = chosenBranch["commit"]["sha"]
 
             # Generate hash command
             hashCommand = "nix-prefetch-url --unpack https://github.com/%s/%s/archive/%s.tar.gz" % (USER_NAME, eachProject, lastCommitHash)
 
-            # Run command and get output
-            shaHash = subprocess.run(hashCommand.split(" "), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout.decode("utf-8").strip("\n")
+            # Run command and get output# Run command and get output
+            shaResult = subprocess.run(hashCommand.split(" "), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            shaHash = shaResult.stdout.decode("utf-8").strip()
+
+            # Skip the project if the hash could not be acquired
+            if shaResult.returncode != 0 or len(shaHash) != HASH_LENGTH:
+                print(errorString % ("Could not acquire hash for %s" % eachProject))
+                continue
 
             # Print
-            counterProjs += 1
-            printI(counterProjs, namesNumber)
+            print( infoString % f"Loading Projects... ({counterProjs:{maxSize}d} / {namesNumber})", end='\r' )
 
             # Add item to object
-            newProjects.update({
-                eachProject: {
-                    "commit": lastCommitHash,
-                    "sha256": shaHash
-                }
-            })
+            newProjects[eachProject] = {
+                "commit": lastCommitHash,
+                "sha256": shaHash
+            }
 
     # If it was interrupted
     except KeyboardInterrupt:
@@ -167,35 +173,35 @@ def main():
     print( infoString % "All projects loaded" )
     print( infoString % "Generating list..." )
 
-    # Create updated object
-    updatedProjects = { key : oldProjects[key] for key in set(oldProjects) - set(newProjects) }
+    # Create updated object, retaining projects that were not refreshed
+    updatedProjects = oldProjects | newProjects
+
+    # Exit if there are no projects to write
+    if not updatedProjects:
+        print(errorString % "No projects to write")
+        return
 
     # Create list of updated objects
     updatedProjectsNames = []
 
-    # Compare both objects and update it
+    # Compare both objects
     for eachProj in newProjects:
 
-        # Whether we should update the item
-        updateIt = True
-
-        # Check if they are identical
+        # Check if project already exists
         if eachProj in oldProjects:
+
+            # Check if they are identical
             matchCommit = newProjects[eachProj]["commit"] == oldProjects[eachProj]["commit"]
             matchSha256 = newProjects[eachProj]["sha256"] == oldProjects[eachProj]["sha256"]
-            if matchCommit == matchSha256 == True:
-                updateIt = False
+
+            if matchCommit and matchSha256:
+                continue
 
         # Show what changed
-        if updateIt:
-            updatedProjectsNames.append(eachProj)
-
-        # Update it
-        updatedProjects.update({eachProj: newProjects[eachProj]})
+        updatedProjectsNames.append(eachProj)
 
     # Get length of biggest string
-    listUpdatedProjects = list(updatedProjects)
-    listUpdatedProjects.sort()
+    listUpdatedProjects = sorted(updatedProjects)
     bigLen = len(max(listUpdatedProjects, key=len))
 
     # Print headers
@@ -205,13 +211,11 @@ def main():
 
     # Iterate updated items
     for eachUpdated in listUpdatedProjects:
+
         # Print the update ones
         if eachUpdated in updatedProjectsNames:
             if eachUpdated in oldProjects:
-                if eachUpdated in newProjects:
-                    print( '\033[33m', formatString % (eachUpdated, oldProjects[eachUpdated]["commit"], oldProjects[eachUpdated]["sha256"]), '\033[0m', sep='')
-                else:
-                    print( formatString % (eachUpdated, oldProjects[eachUpdated]["commit"], oldProjects[eachUpdated]["sha256"]) )
+                print( '\033[33m', formatString % (eachUpdated, oldProjects[eachUpdated]["commit"], oldProjects[eachUpdated]["sha256"]), '\033[0m', sep='')
             else:
                 print( formatString % (eachUpdated, "-", "-") )
             print( '\033[32m', formatString % (" ⮡ ", updatedProjects[eachUpdated]["commit"], updatedProjects[eachUpdated]["sha256"]), '\033[0m', sep='')
@@ -219,9 +223,9 @@ def main():
             print( formatString % (eachUpdated, updatedProjects[eachUpdated]["commit"], updatedProjects[eachUpdated]["sha256"]) )
 
     # Finally write it to file
-    json.dump(updatedProjects, open(os.path.join(LOCATION, PROJECTS_FILE_NAME), 'w'), sort_keys=True, indent=4)
+    with open(os.path.join(LOCATION, PROJECTS_FILE_NAME), 'w') as file:
+        json.dump(updatedProjects, file, sort_keys=True, indent=4)
 
 
 if __name__ == "__main__":
     main()
-

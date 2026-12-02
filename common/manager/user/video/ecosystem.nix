@@ -76,12 +76,11 @@ lib.mkIf osConfig.mine.graphics.enable
 
     # The packing function
     packIt = items: original: destination: extraDir:
-      lib.forEach items
-        (pack:
-          pkgs.functions.listCreateLinks
+      map (pack:
+        pkgs.functions.listCreateLinks
           "${pack}/${original}"
           (if extraDir then "${destination}/${pack.name}" else destination)
-        );
+      ) items;
 
   in builtins.concatLists [
     # Fonts

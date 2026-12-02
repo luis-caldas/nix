@@ -272,15 +272,10 @@ in {
 
   # Configure the extensions
   (let
+
     # Path to the extensions
     startPath = "org/gnome/shell/extensions";
-    # Build all the items using the previous path
-    buildFull = wholeSet:
-      builtins.listToAttrs (
-        map
-        (key: { name = "${startPath}/${key}"; value = builtins.getAttr key wholeSet; })
-        (builtins.attrNames wholeSet)
-      );
+
     # The entire configuration
 
     # Some custom settings
@@ -288,7 +283,8 @@ in {
     formatDate = "%Y/%m/%d %a %V %Z";
     formatAll = "${formatDate} ${formatTime}";
 
-  in buildFull {
+  in lib.mapAttrs' (name: value:
+    lib.nameValuePair "${startPath}/${name}" value) {
 
     appindicator = {
       custom-icons =
@@ -475,22 +471,19 @@ in {
   (let
 
     # Create a list of given size
-    genStrRange = size:
-      map builtins.toString (lib.lists.range 1 size);
+    workspaceIndices = map builtins.toString
+      (lib.range 1 (builtins.length osConfig.mine.graphics.workspaces));
 
   in {
 
     "org/gnome/shell/keybindings" = {
-        focus-active-notification = [];
-        toggle-message-tray = [ "<Super>V" ];
+      focus-active-notification = [];
+      toggle-message-tray = [ "<Super>V" ];
     } //
-    # Change all the switch application keybindings
-    builtins.listToAttrs (
-      map
-        (eachIndex:
-        { name = "switch-to-application-${eachIndex}"; value = []; })
-      (genStrRange (builtins.length osConfig.mine.graphics.workspaces))
-    );
+    # Generate empty to clear them out
+    lib.genAttrs
+      (map (index: "switch-to-application-${index}") workspaceIndices)
+      (_: []);
 
     # Media keys reassignment
     "org/gnome/settings-daemon/plugins/media-keys" = {
@@ -518,21 +511,12 @@ in {
       move-to-workspace-right = [ "<Control><Shift><Super>Right" ];
     } //
     # Workspace specific parts
-    builtins.listToAttrs (
-
-      # Switching workspaces
-      (map (eachIndex:
-        { name = "switch-to-workspace-${eachIndex}"; value = [
-          "<Super>${eachIndex}"
-        ]; }
-      ) (genStrRange (builtins.length osConfig.mine.graphics.workspaces))) ++
-      # Moving workspaces
-      (map (eachIndex:
-        { name = "move-to-workspace-${eachIndex}"; value = [
-          "<Super><Shift>${eachIndex}"
-        ]; }
-      ) (genStrRange (builtins.length osConfig.mine.graphics.workspaces)))
-    );
+    builtins.listToAttrs (lib.concatMap (index: [
+      (lib.nameValuePair "switch-to-workspace-${index}"
+        [ "<Super>${index}" ])
+      (lib.nameValuePair "move-to-workspace-${index}"
+        [ "<Super><Shift>${index}" ])
+    ]) workspaceIndices);
 
   })];
 

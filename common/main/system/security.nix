@@ -44,7 +44,9 @@
   services.gnome.gcr-ssh-agent.enable = lib.mkForce false;
 
   # Add my custom certificate authorities
-  security.pki.certificateFiles = pkgs.functions.listAllSuffixFilesRecursive "${pkgs.reference.projects.pub}/ssl" "pem";
+  security.pki.certificateFiles = builtins.filter
+    (file: lib.hasSuffix ".pem" (builtins.toString file))
+    (lib.filesystem.listFilesRecursive "${pkgs.reference.projects.pub}/ssl");
 
   # Also set the paths for all the certificates so they stick
   environment.sessionVariables = {

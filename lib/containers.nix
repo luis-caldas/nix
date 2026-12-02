@@ -1,306 +1,145 @@
 { pkgs, lib, config, ... }@args:
-let
 
-  allFunctions = rec {
+{
 
-    # Max retries for a container to be restarted
-    maxRetries = 32;
-
-    # Keyword used to simplify parent naming
-    # When used with dynamic naming
-    simplifier = "app";
-
-    # Default separator for the container naming
-    containerNameSeparator = "-";
-
-    # Convert all environment items to strings
-    fixEnvironment = builtins.mapAttrs (name: value: builtins.toString value);
-
-    # Get the last item with the separator
-    getLastDash = inputString:
-      lib.lists.last (lib.strings.splitString containerNameSeparator inputString);
-
-    # Import container files from a directory
-    projects = path: shared: let
-      # All the possible imports
-      extension = "nix";
-      possible = pkgs.functions.listFileNamesExtensionExcluded path [ "default" ] extension;
-      # Permanent configuration for all services
-      permanent = {
-        restart = "on-failure:${builtins.toString maxRetries}";
-      };
-      # Configuration used when the container is built locally
-      # or not
-      rawConfig = {
-        local = { init = true; };
-        remote = { pull_policy = "always"; };
-      };
-    in builtins.listToAttrs (
-      # Map all the files to new format
-      map (each: {
-        # Name of the item
-        name = each;
-        # The attribute set
-        value = {
-          # Set the service name as well
-          serviceName = each;
-          # Import settings from the specific file
-          settings = let
-            # Imported document
-            imported = import (path + "/${each}.${extension}") (args // { inherit shared; });
-            # Add the permanent options to each service
-            sortedServices = builtins.mapAttrs
-              (name: value: let
-                # Join the service with the permanent configuration
-                newServiceInfo = {
-                  service = value.service // permanent // {
-                    # Also manually set the container name
-                    container_name = name;
-                  };
-                };
-                # Check whether the raw section already has data
-                originalRaw = pkgs.functions.safeGetAttr value [ "out" "service" ];
-                # Check whether the pull policy is needed
-                newRaw = {
-                  out.service = (if builtins.hasAttr "build" value then
-                      rawConfig.local
-                    else
-                      rawConfig.remote) // originalRaw;
-                };
-              in
-                value // newServiceInfo // newRaw
-              ) imported.services;
-            # Create the new object with the new services
-            realImported = imported // { services = sortedServices; };
-          in realImported;
-        };
-      }) possible
-    );
-
-    # Extract native network dependencies for systemd
-    # Dependencies later
-    # The network name must match the project file name
-    extractDependencies = arionProjects: let
-
-      # Get all native project networks
-      projectNetworks = projectIn:
-        # Check if the project has networks
-        if builtins.hasAttr "networks" projectIn.settings then
-          # Get all the items and filter the false ones
-          builtins.filter (each: each != false) (lib.attrsets.mapAttrsToList (network: content:
-            # If we found an external network we can add it to the data
-            if (builtins.hasAttr "external" content) && (content.external == true) then
-              false
-            else
-              network
-          ) projectIn.settings.networks)
-        else [];
-
-      # Get a list of all the external networks of the project
-      externalNetworks = projectIn:
-        # Check if the project has networks
-        if builtins.hasAttr "networks" projectIn.settings then
-          # Get all the items and filter the false ones
-          builtins.filter (each: each != false) (lib.attrsets.mapAttrsToList (network: content:
-            # If we found an external network we can add it to the data
-            if (builtins.hasAttr "external" content) && (content.external == true) then
-              network
-            else
-              false
-          ) projectIn.settings.networks)
-        else [];
-
-      # Create a correlation list containing all the native networks
-      allNativeNetworks = let
-        normalList = builtins.mapAttrs (projectName: settings:
-          projectNetworks settings
-        ) arionProjects;
-        invertedList = lib.attrsets.concatMapAttrs (name: value:
-          lib.attrsets.mergeAttrsList (map (each: { "${each}" = name; }) value)
-        ) normalList;
-      in invertedList;
-
-    in
-      # Join all data into the target format
-      lib.attrsets.zipAttrs (lib.lists.unique (builtins.concatLists
-        # Iterate the data and filter the false entries
-        (lib.attrsets.mapAttrsToList (name: value: let
-            # Get the current list of external network dependencies
-            externalDependencies = externalNetworks value;
-          in
-            # Iterate the values and return the dependencies
-            map (dependent: { "${name}" = allNativeNetworks."${dependent}"; }) externalDependencies
-        ) arionProjects)
-      ));
-
-    # Create dependency lists for systemd services
-    createDependencies = dependencies: let
-      # Data to add
-      serviceData = {
-        unitConfig = {
-          StartLimitBurst = 10;  # Block restarts after 10 tries
-          StartLimitInterval = 2 * 60 * 60;  # Reset after 2 hours
-        };
-        serviceConfig = {
-          Restart = "on-failure";
-          RestartSec = 10;  # Start waiting 10 seconds
-          RestartSteps = 5;  # Increase restart delay at each step
-          RestartMaxDelaySec = 2 * 60;  # Finish waiting 2 minutes
-        };
-      };
-      # Service extension
-      serviceExtension = "service";
-      # Extract the network dependencies
-      networkDependencies = extractDependencies dependencies;
-      # Add all the needed information to the services
-      updatedServices = lib.attrsets.mapAttrsToList (name: value:
-        {
-          "${name}" = serviceData //
-          (if (builtins.hasAttr name networkDependencies) then {
-            requires = map (netName: "${netName}.${serviceExtension}")
-              networkDependencies."${name}";
-          } else {});
-        }) dependencies;
-    in lib.attrsets.mergeAttrsList updatedServices;
-
-    # Fix attribute names
-    createNames = {
-      dataIn,
-      simplifierIn ? simplifier,
-      previousPath ? []
-    }: let
-      # Return value when an error occurs
-      errorReturn = "unknown";
-      # Helper to remove the simplifier
-      cutSimplifier = previousNames: finalName: let
-        # Fix the list
-        fixedPrevious =
-          if (lib.lists.last previousNames) == simplifierIn then
-            lib.lists.sublist 0 ((builtins.length previousNames) - 1) previousNames
-          else
-            previousNames;
-        # Check if the name is to be fixed
-        extraName =
-          if finalName == simplifierIn then [] else [ finalName ];
-      in
-        lib.strings.concatStringsSep containerNameSeparator (fixedPrevious ++ extraName);
-    in
-      # Iterate the attribute set input
-      lib.attrsets.concatMapAttrs (name: value: let
-        # Fix the previous path
-        oldPath = previousPath ++ [ name ];
-      in
-        # If this is an attribute set
-        if (builtins.typeOf value) == "set" then
-          # Send it back to the start
-          # But keep the reference
-          {
-            "${name}" = createNames {
-              dataIn = value;
-              simplifierIn = simplifierIn;
-              previousPath = oldPath;
-            };
-          }
-        # If this is a list
-        else if (builtins.typeOf value) == "list" then
-          # Check to see if we need to expand the simplifier
-          if name == simplifierIn then
-            # Iterate the items and make them individual
-            builtins.listToAttrs (map (each: {
-              name = each;
-              value = cutSimplifier oldPath each;
-            }) value)
-          else
-            # Iterate the items and create the proper data
-            {
-              "${name}" =
-                builtins.listToAttrs (map (each: {
-                  name = each;
-                  value = cutSimplifier oldPath each;
-                }) value);
-            }
-        # If the received value is unknown
-        else
-          # Throw an error because this path should be unreachable
-          errorReturn
-      ) dataIn;
-
-    # Generate arion format for networks
-    populateNetworks = listItems: builtins.listToAttrs (
-      map
-      (each: { name = each; value = { name = each; }; })
-      listItems
-    );
-
-    # Generate arion format for external networks
-    generateExternalNetworks = listItems: builtins.listToAttrs (
-      map
-      (each: { name = each; value = { external = true; }; })
-      listItems
-    );
-
-    # Create an HTTPS reverse proxy for the given container configuration
-    createProxy = info: let
-      # Internal container paths for keys and certificates
-      certPath = "/etc/ssl/custom/default.crt";
-      keyPath = "/etc/ssl/custom/default.key";
-      # The main configuration
-      nginxConfig = pkgs.writeText "custom-nginx-config" ''
-        server {
-            listen ${info.port} ssl http2;
-            server_name _;
-            ssl_certificate ${certPath};
-            ssl_certificate_key ${keyPath};
-            add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload";
-            location / {
-                proxy_set_header Host $host:$server_port;
-                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-                proxy_set_header X-Forwarded-Port $server_port;
-                proxy_set_header X-Forwarded-Scheme $scheme;
-                proxy_set_header X-Forwarded-Proto $scheme;
-                proxy_set_header X-Real-IP $remote_addr;
-                proxy_pass http://${info.net.ip}:${info.net.port};
-            }
-            ${lib.attrsets.attrByPath [ "extraConfig" ] "" info}
-            error_page 497 https://$host:$server_port$request_uri;
-        }
-      '';
-    in {
-      # Image
-      image = "nginx:latest";
-      # Volumes
-      volumes = [
-        "${nginxConfig}:/etc/nginx/conf.d/default.conf:ro"
-        "${info.ssl.key}:${keyPath}:ro"
-        "${info.ssl.cert}:${certPath}:ro"
-      ];
-      # Networking
-      ports = [ "${info.port}:${info.port}/tcp" ];
-    };
-
-  };
-
-in {
-
-  # Overlay for all the functions
   nixpkgs.overlays = [
+    (_final: prev: {
+      functions = (prev.functions or {}) // {
 
-    # The overlay
-    (final: prev: let
+        container = rec {
 
-      # Name of the attribute we are getting into
-      attrName = "functions";
+          # Convert environment values using string coercion rules
+          fixEnvironment = builtins.mapAttrs (_: builtins.toString);
 
-      # Our current functions
-      current.container = allFunctions;
+          # Import projects and apply shared container settings
+          projects = path: shared: let
 
-    in {
+            names = map (lib.removeSuffix ".nix") (
+              builtins.attrNames (lib.filterAttrs
+                (name: type:
+                  type == "regular"
+                  && lib.hasSuffix ".nix" name
+                  && name != "default.nix")
+                (builtins.readDir path))
+            );
 
-      # The functions
-      "${attrName}" = if builtins.hasAttr attrName prev then (prev."${attrName}" // current) else current;
+            prepareService = name: value: value // {
 
+              # These settings override project level service settings
+              service = value.service // {
+                restart = "on-failure:32";
+                container_name = name;
+              };
+
+              # Explicit raw service settings override these defaults
+              out = (value.out or {}) // {
+                service = (if value ? build then
+                  { init = true; }
+                else
+                  { pull_policy = "always"; }
+                ) // (value.out.service or {});
+              };
+            };
+
+          in
+            lib.genAttrs names (name: let
+              imported = import (path + "/${name}.nix")
+                (args // { inherit shared; });
+            in {
+              serviceName = name;
+              settings = imported // {
+                services = builtins.mapAttrs prepareService imported.services;
+              };
+            });
+
+          # Resolve external networks and configure systemd restart policies.
+          createDependencies = projects: let
+
+            # Classify networks as native or external
+            networksByType = external: project:
+              builtins.attrNames (lib.filterAttrs
+                (_: network: ((network.external or false) == true) == external)
+                (project.settings.networks or {}));
+
+            # Map each native network to its owning project
+            owners = lib.concatMapAttrs (name: project:
+              lib.genAttrs (networksByType false project) (_: name)
+            ) projects;
+
+            serviceData = {
+              unitConfig = {
+                StartLimitBurst = 10;
+                StartLimitInterval = 2 * 60 * 60;
+              };
+              serviceConfig = {
+                Restart = "on-failure";
+                RestartSec = 10;
+                RestartSteps = 5;
+                RestartMaxDelaySec = 2 * 60;
+              };
+            };
+
+          in
+            builtins.mapAttrs (_: project: let
+
+              # Multiple external networks may belong to the same project.
+              required = lib.unique (map (network: owners.${network})
+                (networksByType true project));
+
+            in
+              serviceData // lib.optionalAttrs (required != []) rec {
+                requires = map (name: "${name}.service") required;
+                after = requires;
+              }
+            ) projects;
+
+          # Generate names recursively flattening lists named after the
+          # simplifier and omitting it from the immediate parent or final name
+          createNames = {
+            dataIn,
+            simplifierIn ? "app",
+            previousPath ? []
+          }:
+            lib.concatMapAttrs (name: value: let
+
+              currentPath = previousPath ++ [ name ];
+
+              parentPath =
+                if name == simplifierIn
+                then previousPath
+                else currentPath;
+
+              names = lib.genAttrs value (item:
+                lib.concatStringsSep "-"
+                  (parentPath ++ lib.optional (item != simplifierIn) item));
+
+            in
+              if builtins.isAttrs value then {
+                ${name} = createNames {
+                  dataIn = value;
+                  inherit simplifierIn;
+                  previousPath = currentPath;
+                };
+              } else if builtins.isList value then
+                if name == simplifierIn
+                then names
+                else { ${name} = names; }
+              else
+                throw "Expected a set or list at ${lib.concatStringsSep "." currentPath}"
+            ) dataIn;
+
+          # Generate native Arion network definitions.
+          populateNetworks = names:
+            lib.genAttrs names (name: { inherit name; });
+
+          # Generate external Arion network definitions.
+          generateExternalNetworks = names:
+            lib.genAttrs names (_: { external = true; });
+
+        };
+
+      };
     })
-
   ];
 
 }
