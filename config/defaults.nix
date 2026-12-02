@@ -522,7 +522,6 @@
           "edibdbjcniadpccecjdfdjjppcpchdlm" # I still don't care about cookies
           "fnaicdffflnofjppbagibeoednhnbjhg" # Floccus bookmark manager
           "ddkjiahejlhfcafbddmgiahcphecmpfh" # uBlock Origin v3
-          "pfnededegaaopdmhkdmcofjmoldfiped" # Zero Omega
         ];
       };
 
@@ -564,7 +563,7 @@
           # The main installation
           { name = "main";
             extensions = [
-              "bjilljlpencdcpihofiobpnfgcakfdbe"  # Clear Browsing Data
+              "pfnededegaaopdmhkdmcofjmoldfiped" # Zero Omega
             ];
             key = "N";
           }
