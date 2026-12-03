@@ -49,6 +49,10 @@
   # My specific configuration
   mine = {
     boot.secure = true;
+    network.firewall = {
+      enable = true;
+      ping = true;
+    };
     services = {
       ssh = false;
       printing = true;
