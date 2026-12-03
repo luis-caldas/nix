@@ -93,6 +93,34 @@
           profile = (args.profile or "") + ''
             export TMPDIR=/tmp
           '';
+          targetPkgs = pkgs: map (pkg:
+            if prev.lib.getName pkg == "omnissa-horizon-files"
+            then pkg.overrideAttrs (old: {
+              postFixup = (old.postFixup or "") + ''
+                export LC_ALL=C
+
+                pattern='^%s/omnissa-%s(/%s|/mmr/omnissa-mmr-%d\.config|/%s/omnissa-%s-%d\.config)?$'
+                patched=0
+
+                while IFS= read -r -d "" file; do
+                  [[ "$(head -c 4 "$file")" == $'\x7fELF' ]] || continue
+                  grep -azEq "$pattern" "$file" || continue
+
+                  size=$(stat -c %s "$file")
+
+                  sed -zEi "s#$pattern#%s/.cache/o%s\1#" "$file"
+
+                  [[ "$(stat -c %s "$file")" == "$size" ]] || exit 1
+                  grep -azEq "$pattern" "$file" && exit 1
+
+                  patched=$((patched + 1))
+                done < <(find "$out/lib" -type f -name '*.so*' -print0)
+
+                (( patched >= 4 )) || exit 1
+              '';
+            })
+            else pkg
+          ) (args.targetPkgs pkgs);
         });
         makeDesktopItem = args: prev.makeDesktopItem (args // {
           icon = "pcloud";
