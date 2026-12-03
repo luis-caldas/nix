@@ -22,11 +22,11 @@ with shared;
       # Volumes
       volumes = [
         # Will merge with default configs
-        "/data/local/containers/asterisk/config/conf:/conf"
+        "/data/local/containers/asterisk/config/conf:/conf:ro"
         # Assets
         "/data/local/containers/asterisk/config/voicemail:/var/spool/asterisk/voicemail"
         "/data/local/containers/asterisk/config/record:/var/spool/asterisk/monitor"
-        "/data/local/containers/asterisk/config/sounds:/var/lib/asterisk/sounds/mine"
+        "/data/local/containers/asterisk/config/sounds:/var/lib/asterisk/sounds/mine:ro"
         # Email files
         "/data/local/mail:/data/local/mail:ro"
         "/etc/msmtprc:/etc/msmtprc:ro"

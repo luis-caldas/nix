@@ -75,6 +75,7 @@ lib.mkIf config.mine.graphics.enable
     rygel.enable = false;  # DLNA
   };
   services.dleyna.enable = false;  # DLNA
+  services.geoclue2.enable = false;  # GeoLocation
 
   # Automatically unlock GNOME keyring
   security.pam.services.gdm.enableGnomeKeyring = true;

@@ -61,7 +61,7 @@ in {
     ports = [
       "80:80/tcp"
       "${builtins.toString pkgs.networks.ports.https}:443/tcp"
-      "81:81/tcp"
+      "127.0.0.1:81:81/tcp"
     ];
     # Health
     healthcheck = {

@@ -263,11 +263,9 @@
 
       cloud = mkEnableOption "Nextcloud Client at startup";
 
-      sunshine = mkOption {
-        description = "Remote access.";
-        type = bool;
-        default = true;
-      };
+      sunshine = mkEnableOption "Remote desktop streaming";
+
+      weylus = mkEnableOption "Remote display and input";
 
       numlock = mkOption {
         description = "Start the system with NumLock enabled.";

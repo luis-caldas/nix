@@ -5,8 +5,10 @@ lib.mkIf config.mine.graphics.enable
 {
 
   # Enable weylus
-  programs.weylus.enable = true;
-  programs.weylus.users = [ config.mine.user.name ];
+  programs.weylus = lib.mkIf config.mine.graphics.weylus {
+    enable = true;
+    users = [ config.mine.user.name ];
+  };
 
   # Email
   programs.evolution = {

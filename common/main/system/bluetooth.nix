@@ -12,6 +12,8 @@ lib.mkIf config.mine.bluetooth
       General = {
         Experimental = true; # Battery level
         FastConnectable = true;
+        DiscoverableTimeout = 60;  # Seconds
+        PairableTimeout = 60;  # Seconds
       };
       Policy = {
         AutoEnable = true;

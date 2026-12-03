@@ -310,9 +310,9 @@ let
 in {
   home.packages = lib.concatLists [
     basePackages
-    developmentPackages
     # Packages for non minimal systems
     (lib.optionals (!osConfig.mine.minimal) hardwarePackages)
+    (lib.optionals (!osConfig.mine.minimal) developmentPackages)
     (lib.optionals (!osConfig.mine.minimal) workstationPackages)
     # Packages for non ARM systems
     (lib.optionals (!pkgs.stdenv.hostPlatform.isAarch) flashingTools)

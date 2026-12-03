@@ -27,14 +27,18 @@
     ]
       # Administrative access
       ++ lib.optionals config.mine.user.admin [
-        "wheel" "input" "kvm"
+        "wheel"
+        "input" "kvm"
         "disk" "floppy" "optical" "storage"
       ]
       # Hardware access
       ++ lib.optional config.mine.audio "audio"
-      ++ lib.optionals config.mine.graphics.enable [ "video" "wireshark" ]
+      ++ lib.optionals config.mine.graphics.enable [ "video" ]
       ++ lib.optionals config.mine.services.printing [ "scanner" "lp" ]
-      ++ lib.optional (!pkgs.stdenv.hostPlatform.isAarch) "adbusers"
+      ++ lib.optional (
+        !pkgs.stdenv.hostPlatform.isAarch &&
+        !config.mine.minimal
+      ) "adbusers"
       # Virtualisation management
       ++ lib.optional (
         config.mine.services.docker.enable &&

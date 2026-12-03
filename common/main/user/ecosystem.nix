@@ -45,7 +45,10 @@ in
 {
 
   # Add Wireshark
-  programs.wireshark.enable = config.mine.graphics.enable;
+  programs.wireshark = {
+    enable = config.mine.graphics.enable;
+    dumpcap.enable = false;
+  };
 
   # Enable bash auto completion
   programs.bash.completion.enable = true;

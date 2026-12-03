@@ -16,8 +16,8 @@
 
   # Avahi
   services.avahi = {
-    enable = config.mine.services.avahi;
-    nssmdns4 = config.mine.services.avahi;
+    enable = lib.mkOverride 500 config.mine.services.avahi;
+    nssmdns4 = lib.mkDefault config.mine.services.avahi;
   };
 
   # Remote desktop streaming on graphical systems
@@ -25,7 +25,7 @@
     (config.mine.graphics.enable && config.mine.graphics.sunshine) {
       enable = true;
       autoStart = false;
-      capSysAdmin = true;
+      capSysAdmin = false;  # Might be needed
     };
 
   # Setup ProxyChains
@@ -71,6 +71,7 @@
     enable = true;
     onBoot = "start";
     onShutdown = "shutdown";
+    qemu.runAsRoot = false;
     qemu.swtpm.enable = config.mine.services.virtual.swtpm;
   };
 

@@ -28,6 +28,7 @@
       "DefaultBraveAdblockSetting": 2,
 
       "BackgroundModeEnabled": false,
+      "EnableMediaRouter": false,
 
       "AllowDinosaurEasterEgg": false,
 
