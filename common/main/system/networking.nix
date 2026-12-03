@@ -28,6 +28,8 @@
 
   # Handle resolved if it is enabled
   services.resolved.settings.Resolve.FallbackDNS = lib.mkForce [];
+  services.resolved.settings.Resolve.LLMNR = false;
+  services.resolved.settings.Resolve.MulticastDNS = false;
 
   # Firewall configuration
   networking.firewall.enable = config.mine.network.firewall.enable;

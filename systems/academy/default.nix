@@ -51,7 +51,6 @@
     boot.secure = true;
     services = {
       ssh = false;
-      avahi = true;
       printing = true;
       fwupd = true;
       docker = {

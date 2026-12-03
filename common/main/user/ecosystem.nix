@@ -55,6 +55,10 @@ in
 
   # Enable Waydroid
   virtualisation.waydroid.enable = config.mine.services.virtual.android;
+  # Keep networking off until requested
+  systemd.services.waydroid-container.wantedBy = lib.mkIf
+    (config.mine.graphics.enable && config.mine.services.virtual.android)
+    (lib.mkForce []);
 
   # Office software for graphical systems (Does not work with Home Manager)
   users.users.${config.mine.user.name}.packages =

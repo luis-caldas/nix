@@ -15,9 +15,9 @@
   services.zfs.autoSnapshot.enable = config.mine.services.snapshot;
 
   # Avahi
-  services.avahi = lib.mkIf config.mine.services.avahi {
-    enable = true;
-    nssmdns4 = true;
+  services.avahi = {
+    enable = config.mine.services.avahi;
+    nssmdns4 = config.mine.services.avahi;
   };
 
   # Remote desktop streaming on graphical systems
@@ -60,8 +60,11 @@
       base = "172.16.0.0/12";
       size = 24;
     }];
+  } // lib.optionalAttrs config.mine.graphics.enable {
+    # Publish container ports on loopback unless explicitly requested otherwise
+    ip = "127.0.0.1";
+    "default-network-opts".bridge."com.docker.network.bridge.host_binding_ipv4" = "127.0.0.1";
   };
-
 
   # libvirt configuration
   virtualisation.libvirtd = lib.mkIf config.mine.services.virtual.enable {
@@ -82,31 +85,35 @@
   # Printing
   services.printing = lib.mkIf config.mine.services.printing {
     enable = true;
-    browsing = true;
-    # Extra configuration
-    browsedConf = "
-      BrowseDNSSDSubTypes _cups,_print
-      BrowseLocalProtocols All
-      BrowseRemoteProtocols All
-      BrowseProtocols All
-      CreateIPPPrinterQueues All
-      CreateIPPPrinterQueues driverless
-    ";
-    # Printer drivers for supported architectures
+    # Disable automatic discovery and sharing
+    browsed.enable = false;
+    snmpConf = "";
+    browsing = false;
+    defaultShared = false;
+    openFirewall = false;
+    # Unix socket only
+    listenAddresses = [];
+    webInterface = false;
+    startWhenNeeded = true;
+    clientConf = "ServerName /run/cups/cups.sock";
+    allowFrom = [ "localhost" ];
+    # Printer drivers
     drivers = with pkgs; [
+      # Generic
       gutenprint
       ghostscript
-      #
-      cups-zj-58
       cups-filters
-      #
       foomatic-db-ppds
-      #
+      # Thermal
+      cups-zj-58
+      # Canon
+      cnijfilter2
+      # Brother
       brlaser
     ]
-      # Proprietary Gutenprint drivers
+      # Gutenprint binary drivers
       ++ lib.optional stdenv.hostPlatform.isx86_64 gutenprintBin
-      # Brother generic drivers
+      # Brother proprietary drivers
       ++ lib.optionals (!stdenv.hostPlatform.isAarch) [
         brgenml1lpr
         brgenml1cupswrapper

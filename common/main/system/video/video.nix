@@ -69,7 +69,12 @@ lib.mkIf config.mine.graphics.enable
     core-apps.enable = false;
     core-os-services.enable = true;
     core-developer-tools.enable = true;
+    # Disable unused network sharing services
+    gnome-remote-desktop.enable = false;
+    gnome-user-share.enable = false;
+    rygel.enable = false;  # DLNA
   };
+  services.dleyna.enable = false;  # DLNA
 
   # Automatically unlock GNOME keyring
   security.pam.services.gdm.enableGnomeKeyring = true;

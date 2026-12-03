@@ -12,7 +12,7 @@
     chromium chromium.browser widevine-cdm
 
     # Printing
-    brgenml1lpr
+    brgenml1lpr cnijfilter2
 
     # Intel
     intel-ocl
