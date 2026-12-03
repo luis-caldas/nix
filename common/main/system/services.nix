@@ -94,9 +94,15 @@
     ";
     # Printer drivers for supported architectures
     drivers = with pkgs; [
-      cups-zj-58
-      brlaser
       gutenprint
+      ghostscript
+      #
+      cups-zj-58
+      cups-filters
+      #
+      foomatic-db-ppds
+      #
+      brlaser
     ]
       # Proprietary Gutenprint drivers
       ++ lib.optional stdenv.hostPlatform.isx86_64 gutenprintBin
