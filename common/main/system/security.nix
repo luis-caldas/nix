@@ -4,7 +4,7 @@
   # Configure sudo to work the way I want
   security.sudo = {
     enable = false;
-    wheelNeedsPassword = true;
+    wheelNeedsPassword = false;
     extraConfig = ''
       Defaults !mail_always
       Defaults !mail_badpass
