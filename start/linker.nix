@@ -11,10 +11,10 @@ let
 
   # Lanzaboote
   lanzaboote = let
-    version = "1.0.0";
+    version = "1.2.0";
   in import (builtins.fetchTarball ({
     url = "https://github.com/nix-community/lanzaboote/archive/v${version}.tar.gz";
-    sha256 = "sha256:17srvx92f0xymayfislm5d87bjd6n1p80s350my8si737iaa16a4";
+    sha256 = "sha256:0syvqpi77ia1vd189658g53mqjgw7i39zym2r0g7asdjkrz0mgmj";
   })) { inherit pkgs; };
 
   # Recursively discover Nix modules

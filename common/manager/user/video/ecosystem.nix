@@ -137,7 +137,7 @@ in
           foxundermoon.shell-format
           streetsidesoftware.code-spell-checker
           # Typing
-          valentjn.vscode-ltex
+          ltex-plus.vscode-ltex-plus
         # Custom Marketplace extensions
         ] ++ pkgs.vscode-utils.extensionsFromVscodeMarketplace [
           {

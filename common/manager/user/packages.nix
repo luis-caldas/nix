@@ -14,7 +14,6 @@ let
     ncdu
     # Mounting
     sshfs
-    jmtpfs
     archivemount
     # Disk
     squashfsTools
@@ -83,7 +82,6 @@ let
     imagemagick
     potrace
     qrencode
-    waifu2x-converter-cpp
     pywal
     # EXIF
     exiftool
@@ -175,7 +173,7 @@ let
     # Fuzz
     ffuf
     # Analysis
-    # python3Packages.angr  # BUG Broken
+    # python3Packages.angr  # TODO Fix 27.05
     # XML & YAML
     libxml2
     yamllint
@@ -207,9 +205,6 @@ let
     pandoc
     python3Packages.grip
     # Database clients
-    mycli
-    pgcli
-    litecli
     usql
     mongosh
     sqlitebrowser
@@ -238,7 +233,7 @@ let
     mitmproxy
     # Servers
     fileshare
-    # copyparty  # BUG Broken
+    copyparty
     http-server
     (writeScriptBin "pyftp" "${python3.withPackages (ps: [ps.pyftpdlib])}/bin/python -m pyftpdlib \"$@\"")
     # AI

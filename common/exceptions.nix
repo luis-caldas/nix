@@ -55,9 +55,7 @@
     androidenv.androidPkgs.tools
 
     # Software Development
-    jetbrains.pycharm jetbrains.webstorm
-    jetbrains.clion jetbrains.datagrip
-    jetbrains.idea jetbrains.rust-rover
+    pycharm webstorm clion datagrip rust-rover intellij-idea
     winbox
     volatility3
     drawio
@@ -70,9 +68,6 @@
 
     # Fonts
     corefonts vista-fonts helvetica-neue-lt-std
-
-    # Office
-    aspellDicts.en-science
 
     # System
     unrar
@@ -135,6 +130,14 @@
         '';
       });
 
+      # TODO BUG Remove
+      # Nextcloud
+      nextcloud-client = prev.nextcloud-client.overrideAttrs (old: {
+        postPatch = (old.postPatch or "") + ''
+          sed -i '1i#include <QFileInfo>' src/gui/tray/asyncimageresponse.cpp
+        '';
+      });
+
     };
 
   in lib.mkAfter [
@@ -152,14 +155,8 @@
   # Allow some insecure packages
   nixpkgs.config.permittedInsecurePackages = with pkgs; map (x: x.name) [
 
-    # For Davinci Resolve
-    python2
-
     # For ESPHome, John & Scapy
     python3Packages.ecdsa
-
-    # JDK & Switch USB Loader
-    gradle_7
 
     # Ventoy
     ventoy

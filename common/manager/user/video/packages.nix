@@ -34,7 +34,7 @@ let
     gnome-contacts
     gnome-calculator
     epiphany
-    # errands  # BUG Broken
+    errands
     # Monitor
     gnome-system-monitor
     # Web
@@ -85,6 +85,7 @@ let
     eyedropper
     gnome-obfuscate
     # Video Editing
+    upscaler
     video-trimmer
     # Download
     fragments
@@ -241,8 +242,6 @@ let
       ];
       aspDicts = motherDict: with motherDict; [
         en
-        en-computers
-        en-science
         pt_BR
         it
         es
@@ -281,14 +280,14 @@ let
 
   softwareProductionPackages = with pkgs; [
     # Jetbrains paid
-    jetbrains.pycharm
-    jetbrains.idea
-    jetbrains.datagrip
-    jetbrains.webstorm
-    jetbrains.clion
-    jetbrains.rust-rover
+    pycharm
+    clion
+    datagrip
+    webstorm
+    rust-rover
+    intellij-idea
     # Jetbrains free
-    jetbrains.pycharm-oss
+    pycharm-oss
     jetbrains.idea-oss
     # Packet tracers
     gns3-gui
@@ -336,11 +335,8 @@ let
     # PipeWire
     easyeffects
     # Audio Control
-    coppwr
-    paprefs
     pwvucontrol
     # Patchers
-    carla
     crosspipe
   ];
 
@@ -368,6 +364,8 @@ let
     zita-at1
     lsp-plugins
     zynaddsubfx
+    # Patchers
+    carla
     # Bridge
     yabridge
     yabridgectl

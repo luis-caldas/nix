@@ -39,12 +39,6 @@ lib.mkIf config.mine.graphics.enable
     inherit font;
   };
 
-  # Fix ZFS password prompts
-  boot.initrd = {
-    systemd.enable = true;
-    verbose = false;
-  };
-
   # Hide boot
   boot.loader = {
     grub = {
@@ -76,6 +70,9 @@ lib.mkIf config.mine.graphics.enable
   };
   services.dleyna.enable = false;  # DLNA
   services.geoclue2.enable = false;  # GeoLocation
+
+  # Colour calibration
+  systemd.services.colord.path = [ pkgs.argyllcms ];
 
   # Automatically unlock GNOME keyring
   security.pam.services.gdm.enableGnomeKeyring = true;
