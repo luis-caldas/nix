@@ -1,4 +1,4 @@
-{ lib, config, ... }:
+{ lib, config, pkgs, ... }:
 {
 
   boot.blacklistedKernelModules = [
@@ -13,6 +13,9 @@
 
     # Custom temperature sensor permissions
     KERNEL=="hidraw*", SUBSYSTEM=="hidraw", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="e025", MODE="0660", GROUP="plugdev"
+
+    # USB Serial
+    SUBSYSTEM=="tty", ATTRS{idVendor}=="10c4", ATTRS{idProduct}=="ea60", OWNER="root", MODE="0600", SYMLINK+="ttyUPS"
 
     # Add group permissions to vfio
     SUBSYSTEM=="vfio", MODE="0660", GROUP="kvm"
@@ -45,6 +48,10 @@
       KEYBOARD_KEY_c0041=enter
       KEYBOARD_KEY_c00cf=search
   '';
+
+  services.udev.packages = with pkgs; [
+    argyllcms
+  ];
 
   hardware.rtl-sdr.enable = lib.mkDefault (!config.mine.minimal);
   hardware.hackrf.enable = lib.mkDefault (!config.mine.minimal);
