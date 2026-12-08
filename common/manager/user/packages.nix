@@ -135,6 +135,8 @@ let
     # Radio
     readsb
     dump1090-fa
+    # Calibration
+    argyllcms
     # Input
     linuxConsoleTools
     # Bluetooth

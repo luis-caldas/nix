@@ -73,6 +73,14 @@ lib.mkIf config.mine.graphics.enable
 
   # Colour calibration
   systemd.services.colord.path = [ pkgs.argyllcms ];
+  systemd.tmpfiles.packages = [
+    (pkgs.runCommandLocal "argyllcms-links" {} ''
+      mkdir -p $out/lib/tmpfiles.d
+      find -L ${pkgs.argyllcms}/bin -maxdepth 1 -type f -executable \
+        -printf 'L+ /usr/local/bin/%f - - - - %p\n' \
+        > $out/lib/tmpfiles.d/argyllcms.conf
+    '')
+  ];
 
   # Automatically unlock GNOME keyring
   security.pam.services.gdm.enableGnomeKeyring = true;

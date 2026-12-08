@@ -130,7 +130,7 @@
         '';
       });
 
-      # TODO BUG Remove
+      # BUG Remove
       # Nextcloud
       nextcloud-client = prev.nextcloud-client.overrideAttrs (old: {
         postPatch = (old.postPatch or "") + ''

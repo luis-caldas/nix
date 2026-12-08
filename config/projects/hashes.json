@@ -24,8 +24,8 @@
         "sha256": "10z2v5amvbi95lzgxy7676k9arafj287qi6qnn9601fyrmqb681f"
     },
     "myfonts": {
-        "commit": "874194fb1818d7aeab798d3f84b6c70378f715ab",
-        "sha256": "07ki2vs9hxbh16g738c14mf9kcbld8i4b4inp6mgx5qf4lvg7p7x"
+        "commit": "5f59e6ceb9cbfa3897f6e6c1e0580ec66fb8a08a",
+        "sha256": "1iwm63a28ldd6jpxn00r9zs3bhfbxfn1rysn98434ziazb6cvif0"
     },
     "myicons": {
         "commit": "fd4692ed166aab23865a45ee154bf23cadb843e9",
@@ -40,8 +40,8 @@
         "sha256": "0nlg523fz32544dhmqsx89fmfzq21q4s6m0b3w930a6mwf7z4g4c"
     },
     "myshell": {
-        "commit": "61f97342d6a989d90e31572760af81f1586216cb",
-        "sha256": "1scnrx79gbwkjkg20lg8zhi837fi4c7affzgjk22bcaxliff9cqz"
+        "commit": "b6b04f68f0866d0d34ba5ffc057607ee7bf5ff52",
+        "sha256": "13fvkvj3jk2ldwl7abkdjqvllrkhd96dd2kfh5a5mk7gk9lb3fxr"
     },
     "mythemes": {
         "commit": "e55cec84f30af58e2aa36af3145167167cc9fce4",

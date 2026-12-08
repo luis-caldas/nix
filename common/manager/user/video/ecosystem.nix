@@ -129,7 +129,7 @@ in
           yzhang.markdown-all-in-one
           shopify.ruby-lsp
           # IDE
-          eamodio.gitlens
+          # eamodio.gitlens
           gruntfuggly.todo-tree
           # Formatting
           xaver.clang-format
@@ -137,7 +137,7 @@ in
           foxundermoon.shell-format
           streetsidesoftware.code-spell-checker
           # Typing
-          ltex-plus.vscode-ltex-plus
+          # ltex-plus.vscode-ltex-plus
         # Custom Marketplace extensions
         ] ++ pkgs.vscode-utils.extensionsFromVscodeMarketplace [
           {
