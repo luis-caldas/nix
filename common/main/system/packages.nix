@@ -97,7 +97,6 @@
     evtest
 
     # Muxer
-    tmux
     screen
 
     # Shell

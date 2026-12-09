@@ -1,17 +1,17 @@
 { pkgs, lib, config, ... }:
 let
 
-  # Create a set with the proper files
+  # Create a set with the configurations
   configFiles = {
     # Shell configuration
     bash = ''
       source "${pkgs.reference.projects.shell}/shell/shell.bash"
       source "${pkgs.reference.projects.desktop}/programs/functions/functions.bash"
     '';
+    # TMUX configuration
+    tmux = builtins.readFile "${pkgs.reference.projects.shell}/tmux/tmux.conf";
     # Vim configuration
-    vim = ''
-      exec 'source' "${pkgs.reference.projects.vim}/vimrc.vim"
-    '';
+    vim = builtins.readFile "${pkgs.reference.projects.vim}/vimrc.vim";
   };
 
   # Create the program set for users
@@ -20,6 +20,10 @@ let
       enable = true;
       # My files should always be at the end
       initExtra = configFiles.bash;
+    };
+    tmux = {
+      enable = true;
+      extraConfig = configFiles.tmux;
     };
     neovim = {
       enable = true;
