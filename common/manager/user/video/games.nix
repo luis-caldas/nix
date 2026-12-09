@@ -34,13 +34,8 @@ lib.mkIf (osConfig.mine.graphics.enable && osConfig.mine.games)
     sm64coopdx
 
     # Proper
-    zeroad
-    openttd
-    xonotic
     clonehero
-    hedgewars
     teeworlds
-    assaultcube
 
     # Retro
     space-cadet-pinball

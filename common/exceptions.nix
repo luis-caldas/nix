@@ -2,7 +2,12 @@
 {
 
   # Allow unfree packages
-  nixpkgs.config.allowUnfreePackages = with pkgs; map lib.getName [
+  nixpkgs.config.allowUnfreePackages = [
+
+    # Roms
+    "baserom.us.z64"
+
+  ] ++ (with pkgs; map lib.getName [
 
     ###########
     # General #
@@ -72,7 +77,7 @@
     # System
     unrar
 
-  ];
+  ]);
 
   #############
   # Overrides #

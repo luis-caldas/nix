@@ -189,7 +189,6 @@ let
     # Maintenance
     winbox4
     # Chat
-    whatsapp-electron
     polari
     # Voice
     mumble
@@ -223,8 +222,6 @@ let
     sdl-jstest
     # Radio
     chirp
-    # Inputs
-    opentrack
     # Emulation
     dosbox
   ];
@@ -324,7 +321,7 @@ let
     freecad
     librecad
     # House
-    sweethome3d.application
+    sweethome3d
     # Slicer
     orca-slicer
   ];
