@@ -11,7 +11,9 @@ let
     # TMUX configuration
     tmux = builtins.readFile "${pkgs.reference.projects.shell}/tmux/tmux.conf";
     # Vim configuration
-    vim = builtins.readFile "${pkgs.reference.projects.vim}/vimrc.vim";
+    vim = ''
+      source ${pkgs.reference.projects.vim}/vimrc.vim
+    '';
   };
 
   # Create the program set for users
