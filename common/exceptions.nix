@@ -87,6 +87,9 @@
 
     overrides = final: prev: {
 
+      # Courier
+      courier-prime = import pkgs.reference.projects.fonts { pkgs = prev; };
+
       # Omnissa
       omnissa-horizon-client = prev.omnissa-horizon-client.override {
         buildFHSEnv = args: prev.buildFHSEnv (args // {
