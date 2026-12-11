@@ -136,6 +136,18 @@
       });
 
       # BUG Remove
+      gnomeExtensions = prev.gnomeExtensions // {
+        appindicator = prev.gnomeExtensions.appindicator.overrideAttrs (old: {
+          postPatch = (old.postPatch or "") + ''
+            substituteInPlace appIndicator.js \
+              --replace-fail \
+                'const commonArgs = [theme, iconType, iconSize];' \
+                'const commonArgs = [this._customIcons.size ? null : theme, iconType, iconSize];'
+          '';
+        });
+      };
+
+      # BUG Remove
       # Nextcloud
       nextcloud-client = prev.nextcloud-client.overrideAttrs (old: {
         postPatch = (old.postPatch or "") + ''
