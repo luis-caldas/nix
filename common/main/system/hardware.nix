@@ -29,6 +29,10 @@
     # XGecu Programmer
     SUBSYSTEM=="usb", ATTR{idVendor}=="a466", ATTR{idProduct}=="0a53", GROUP="plugdev", MODE="0660"
 
+    # Chameleon
+    SUBSYSTEM=="tty", ATTRS{idVendor}=="1915", ATTRS{idProduct}=="521f", GROUP="plugdev", MODE="0660"
+    SUBSYSTEM=="tty", ATTRS{idVendor}=="1915", ATTRS{idProduct}=="521a", GROUP="plugdev", MODE="0660"
+
     # Hantek DSO-6022BL
     SUBSYSTEM=="usb", ACTION=="add", ENV{DEVTYPE}=="usb_device", ATTRS{idVendor}=="04b4", ATTRS{idProduct}=="602a", GROUP="plugdev", MODE="0660"
     SUBSYSTEM=="usb", ACTION=="add", ENV{DEVTYPE}=="usb_device", ATTRS{idVendor}=="04b5", ATTRS{idProduct}=="602a", GROUP="plugdev", MODE="0660"
