@@ -10,16 +10,17 @@ lib.mkIf osConfig.mine.games
   ] ++
   lib.optionals (!pkgs.stdenv.hostPlatform.isAarch) [
 
+    # BUG Broken
     # Dwarf Fortress
-    (pkgs.dwarf-fortress-packages.dwarf-fortress-full.override {
-      theme = null;
-      enableIntro = false;
-      enableFPS = true;
-      enableDFHack = false;
-      enableStoneSense = false;
-      enableTWBT = false;
-      enableTextMode = true;
-    })
+    # (pkgs.dwarf-fortress-packages.dwarf-fortress-full.override {
+    #   theme = null;
+    #   enableIntro = false;
+    #   enableFPS = true;
+    #   enableDFHack = false;
+    #   enableStoneSense = false;
+    #   enableTWBT = false;
+    #   enableTextMode = true;
+    # })
 
   ];
 
