@@ -121,6 +121,7 @@
 
     # Networking
     dig
+    ntp
     ldns
     nmap
     hping
