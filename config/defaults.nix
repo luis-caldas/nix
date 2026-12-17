@@ -261,6 +261,8 @@
         default = true;
       };
 
+      rdp = mkEnableOption "Remote Login over RDP";
+
       cloud = mkEnableOption "Nextcloud Client at startup";
 
       sunshine = mkEnableOption "Remote desktop streaming";

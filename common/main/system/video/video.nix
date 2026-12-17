@@ -9,7 +9,7 @@ lib.mkIf config.mine.graphics.enable
     defaultSession = "gnome";
     # Autologin
     autoLogin = {
-      enable = config.mine.graphics.autologin;
+      enable = config.mine.graphics.autologin && !config.mine.graphics.rdp;
       user = config.mine.user.name;
     };
   };
@@ -64,12 +64,23 @@ lib.mkIf config.mine.graphics.enable
     core-os-services.enable = true;
     core-developer-tools.enable = true;
     # Disable unused network sharing services
-    gnome-remote-desktop.enable = false;
     gnome-user-share.enable = false;
     rygel.enable = false;  # DLNA
+    # Remote desktop
+    gnome-remote-desktop.enable = config.mine.graphics.rdp;
   };
   services.dleyna.enable = false;  # DLNA
   services.geoclue2.enable = false;  # GeoLocation
+
+  # Remote login start automatically
+  systemd.services.gnome-remote-desktop = lib.mkIf config.mine.graphics.rdp {
+    wantedBy = [ "graphical.target" ];
+  };
+  # BUG Remove https://github.com/NixOS/nixpkgs/issues/535360
+  systemd.services.gnome-remote-desktop-configuration = lib.mkIf config.mine.graphics.rdp {
+    path = [ "/run/wrappers" ];
+    environment.SHELL = "/run/current-system/sw/bin/bash";
+  };
 
   # Colour calibration
   systemd.services.colord.path = [ pkgs.argyllcms ];
