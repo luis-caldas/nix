@@ -1,46 +1,113 @@
 { pkgs, lib, config, ... }: let
 
-  # Common names
-  net = {
-    # Interfaces
-    one = "enp5s0";
+  ##############
+  # Networking #
+  ##############
+
+  net = rec {
+
+    # Physical
+    one = "enp5s0"; # 1GbE
     ten = {
-      outside = "enp6s0f0np0";
-      inside = "enp6s0f1np1";
+      outside = "enp6s0f0np0"; # 10GbE Outside facing
+      inside = "enp6s0f1np1";  # 10GbE Inside facing
     };
-    # Bridges
-    bridges = {
-      pool = "pool";
-      stub = "stub";
-      out = "out";
-      ice = "ice";
-      fire = "fire";
-    };
+
+    # Virtual
+    bridges = lib.genAttrs [
+      "pool"  # Connects stan to each isolated ISP facing veth pair
+      "stub"  # Bridge containing the physical outside NIC
+      "ice"   # Bridge containing the physical inside NIC
+      "fire"  # Host bridge on service
+      #
+      "gate"  # Bridge between a client and its host side gateway
+    ] lib.id;
+
+    # Routing
+    routes = lib.genAttrs [
+      "lane"  # One VRF per WAN
+      "cord"  # Isolated veth port
+      "line"  # Peer of cord, runs the DHCP client inside lane
+    ] lib.id;
+
     # VLANs
     vlans = {
       stan = {
-        name = "stan"; id = 10;
+        name = "stan"; # ISP specific VLAN on outside facing, attached to pool
+        id = 10;
       };
       service = {
-        name = "service"; id = 20;
+        name = "service"; # Services VLAN on ice, attached to fire.
+        id = 20;
       };
     };
-    # Names
-    ver = "ver";
-    vrf = "upp";
-    # IPs
+
+    # IPs configuration
     inter = {
       start = "100.100";
       mask = "30";
-      host = "2";
-      client = "1";
+      host = "2";   # Gateway (us)
+      client = "1"; # Client
     };
+
+    # Settings
+    isolated = [
+      ten.outside
+      bridges.stub
+      bridges.pool
+      vlans.stan.name
+    ];
+
   };
 
   # Number of networks to generate
   numberNetworks = 3;
 
-  # Shared information
+  # Helper
+  vrfNetworks = builtins.genList (iteration: let
+    # String number
+    number = toString iteration;
+    # Start of network
+    subnet = "${net.inter.start}.${number}";
+  in {
+
+    # Numbering
+    inherit iteration;
+
+    # Naming
+    gate = "${net.bridges.gate}${number}";
+    lane = "${net.routes.lane}${number}";
+    cord = "${net.routes.cord}${number}";
+    line = "${net.routes.line}${number}";
+
+    # Tables
+    table = 100 + iteration;
+    zone = 10000 + iteration;
+
+    # IPs
+    gateway = "${subnet}.${net.inter.host}/${net.inter.mask}";
+    client = "${subnet}.${net.inter.client}";
+
+  }) numberNetworks;
+
+  # Which devices are VRF
+  vrfDevices = n: [
+    n.lane n.line n.gate
+  ];
+
+  # Interfaces
+  routedInterfaces = lib.concatMap vrfDevices vrfNetworks;
+  dhcpInterfaces = lib.concatMap (n: [
+    n.lane
+    n.line
+  ]) vrfNetworks;
+  isolatedInterfaces = net.isolated ++
+    map (n: n.cord) vrfNetworks ++ routedInterfaces;
+
+  ##############
+  # Containers #
+  ##############
+
   shared = {
 
     # Configure all the needed networks
@@ -87,7 +154,7 @@ in {
   # Startup modules
   boot.initrd.availableKernelModules = [ "nvme" "xhci_pci" "ahci" "usbhid" "usb_storage" "sd_mod" "vfio-pci" ];
   boot.kernelParams = [ "pcie_aspm=off" "amd_iommu=on" "iommu=pt" "pci=noaer" ];
-  boot.kernelModules = [ "kvm-amd" ];
+  boot.kernelModules = [ "kvm-amd" "vrf" "br_netfilter" ];
 
   # Encryption
   boot.zfs.requestEncryptionCredentials = true;
@@ -115,29 +182,39 @@ in {
   # === Networking === #
   ######################
 
-  # Enable systemd
-  networking.networkmanager.enable = lib.mkForce false;
-
   # Forwarding
   boot.kernel.sysctl = {
+
     # Forwarding
     "net.ipv4.ip_forward" = 1;
-    # Disable Bridge Filtering
+
+    # Keep unbound host sockets out of the routing domains
+    "net.ipv4.tcp_l3mdev_accept" = 0;
+    "net.ipv4.udp_l3mdev_accept" = 0;
+    "net.ipv4.raw_l3mdev_accept" = 0;
+
+    # Disable RP
+    "net.ipv4.conf.all.rp_filter" = 0;
+    "net.ipv4.conf.default.rp_filter" = 0;
+
+    # Keep switched frames out of the IP and ARP firewall hooks
     "net.bridge.bridge-nf-call-arptables" = 0;
     "net.bridge.bridge-nf-call-iptables" = 0;
     "net.bridge.bridge-nf-call-ip6tables" = 0;
     "net.bridge.bridge-nf-filter-vlan-tagged" = 0;
-    # Disable IPv6
+
+    # Disable IPv6 globally
     "net.ipv6.conf.all.disable_ipv6" = 1;
     "net.ipv6.conf.default.disable_ipv6" = 1;
+
   };
 
-  # Config Layout #
+  ### # Config Layout # ###
 
   # 0X - Virtual Devices - Bridges
   # 1X - Virtual Devices - VLANs
   # 3X - Virtual Devices - VRFs
-  # 4X - Virtual Devices - VEth
+  # 4X - Virtual Devices - VEths
 
   # 5X - Networks - Real Devices
 
@@ -175,7 +252,7 @@ in {
         netdevConfig.Name = net.vlans.stan.name;
         vlanConfig.Id = net.vlans.stan.id;
       };
-      networks."70-service" = {
+      networks."70-${net.vlans.stan.name}" = {
         matchConfig.Name = net.vlans.stan.name;
         networkConfig.Bridge = net.bridges.pool;
         networkConfig.LinkLocalAddressing = "no";
@@ -237,7 +314,7 @@ in {
         netdevConfig.Name = net.vlans.service.name;
         vlanConfig.Id = net.vlans.service.id;
       };
-      networks."71-service" = {
+      networks."71-${net.vlans.service.name}" = {
         matchConfig.Name = net.vlans.service.name;
         networkConfig.Bridge = net.bridges.fire;
         networkConfig.LinkLocalAddressing = "no";
@@ -277,87 +354,245 @@ in {
 
   ] ++
 
-  # ---
+  (map (n: let
 
-  (map (iteration: let
-    number = builtins.toString iteration;
-    bridgeOffset = builtins.toString (iteration + 4);
+    offset = 5;
+
+    # Add current iteration number to a base
+    numberer = { base, skip ? false }: let
+      current = if skip then n.iteration + offset else n.iteration;
+    in
+      assert base < 10;
+      assert current < 10;
+      lib.strings.fixedWidthNumber 2 ((base * 10) + current);
+
   in {
 
     ########
     # VRFs #
     ########
 
-    netdevs."3${number}-${net.vrf}" = {
+    netdevs."${numberer {base = 3}}-${n.lane}" = {
       netdevConfig.Kind = "vrf";
-      netdevConfig.Name = "${net.vrf}${number}";
-      vrfConfig.Table = 100 + iteration;
+      netdevConfig.Name = n.lane;
+      vrfConfig.Table = n.table;
     };
-    networks."8${number}-${net.vrf}" = {
-      matchConfig.Name = "${net.vrf}${number}";
+
+    networks."${numberer {base = 8}}-${n.lane}" = {
+      matchConfig.Name = n.lane;
       networkConfig.LinkLocalAddressing = "no";
+      networkConfig.ConfigureWithoutCarrier = true;
       linkConfig.RequiredForOnline = "carrier";
+      # The high metric default keeps lookups inside this VRF during lease loss
+      routes = [
+        {
+          Destination = "0.0.0.0/0";
+          Type = "unreachable";
+          Table = n.table;
+          Metric = 4278198272;
+        }
+      ];
     };
 
     ##############
     # Out Bridge #
     ##############
 
-    # Bridge
-    netdevs."0${bridgeOffset}-${net.bridges.out}" = {
+    netdevs."${numberer {base = 0, skip = true}}-${n.gate}" = {
       netdevConfig.Kind = "bridge";
-      netdevConfig.Name = "${net.bridges.out}${number}";
+      netdevConfig.Name = n.gate;
     };
-    networks."6${bridgeOffset}-${net.bridges.out}" = {
-      matchConfig.Name = "${net.bridges.out}${number}";
-      networkConfig.VRF = "${net.vrf}${number}";
-      networkConfig.Address = "${net.inter.start}.${number}.${net.inter.host}/${net.inter.mask}";
+
+    networks."${numberer {base = 6, skip = true}}-${n.gate}" = {
+      matchConfig.Name = n.gate;
+      networkConfig.VRF = n.lane;
+      networkConfig.Address = n.gateway;
       networkConfig.LinkLocalAddressing = "no";
-      linkConfig.RequiredForOnline = "routable";
+      # Configure before client tap
+      networkConfig.ConfigureWithoutCarrier = true;
+      # Exclude this from the online check
+      linkConfig.RequiredForOnline = "no";
     };
 
     ####################
     # Virtual Ethernet #
     ####################
 
-    # Connect the input bridge to the VRF
-
-    # Device
-    netdevs."3${number}-${net.ver}" = {
+    netdevs."${numberer {base = 4}}-${n.cord}" = {
       netdevConfig.Kind = "veth";
-      netdevConfig.Name = "${net.ver}${number}0";
-      peerConfig.Name = "${net.ver}${number}1";
+      netdevConfig.Name = n.cord;
+      peerConfig.Name = n.line;
     };
-    networks."8${number}-${net.ver}-0" = {
-      matchConfig.Name = "${net.ver}${number}0";
+
+    networks."${numberer {base = 9}}-${n.cord}" = {
+      matchConfig.Name = n.cord;
       networkConfig.Bridge = net.bridges.pool;
       networkConfig.LinkLocalAddressing = "no";
+      # Isolated bridge ports can reach non isolated ports only
+      bridgeConfig.Isolated = true;
       linkConfig.RequiredForOnline = "enslaved";
     };
-    networks."8${number}-${net.ver}-1" = {
-      matchConfig.Name = "${net.ver}${number}1";
-      networkConfig.VRF = "${net.vrf}${number}";
+
+    networks."${numberer {base = 9}}-${n.line}" = {
+      matchConfig.Name = n.line;
+      networkConfig.VRF = n.lane;
       networkConfig.DHCP = "ipv4";
       networkConfig.LinkLocalAddressing = "no";
-      dhcpV4Config.SendHostname = "no";
-      dhcpV4Config.Hostname = pkgs.networks.hostname;
-      dhcpV4Config.ClientIdentifier = "mac";
-      dhcpV4Config.RapidCommit = "no";
-      dhcpV4Config.UseMTU = "yes";
-      dhcpV4Config.UseRoutes = "yes";
-      dhcpV4Config.UseGateway = "yes";
-      dhcpV4Config.MaxAttempts = "infinity";
-      dhcpV4Config.UseDNS = "no";
-      dhcpV4Config.UseNTP = "no";
-      linkConfig.MACAddress = pkgs.functions.spoofMAC config.mine.system.hostname iteration pkgs.networks.mac.spoof;
+      dhcpV4Config = {
+        ClientIdentifier = "mac";
+        Hostname = pkgs.networks.hostname;  # If required in the future
+        SendHostname = false;
+        UseHostname = false;
+        RapidCommit = false;
+        UseMTU = true;
+        UseRoutes = true;
+        UseGateway = true;
+        RouteTable = n.table;
+        RouteMetric = 1024;
+        MaxAttempts = "infinity";
+        UseDNS = false;
+        UseDomains = false;
+        UseNTP = false;
+      };
+      # MAC spoofing
+      linkConfig.MACAddress =
+        pkgs.functions.spoofMAC config.mine.system.hostname n.iteration pkgs.networks.mac.spoof;
       linkConfig.RequiredForOnline = "routable";
     };
 
-  })
-    (lib.lists.range 0 (numberNetworks - 1))
-  ));
+  }) vrfNetworks));
 
-  # ===================================================== #
+  ####################
+  # NAT & Forwarding #
+  ####################
+
+  networking = let
+
+    generateRules = rule: lib.concatMapStringsSep "\n" rule vrfNetworks;
+
+    dhcpInputRules = generateRules (n: ''
+      iifname "${n.lane}" meta sdifname "${n.line}" udp sport 67 udp dport 68 counter accept
+    '');
+
+    forwardingRules = generateRules (n: ''
+      iifname "${n.lane}" meta sdifname "${n.gate}" oifname "${n.line}" counter accept
+      iifname "${n.lane}" meta sdifname "${n.line}" oifname "${n.gate}" counter accept
+    '');
+
+  in {
+
+    # Only the explicit set request leases
+    useDHCP = lib.mkForce false;
+    networkmanager.enable = lib.mkForce false;
+
+    nftables = {
+      enable = true;
+      flushRuleset = false;
+      checkRuleset = true;
+      tables.natter = {
+
+        # Family
+        family = "ip";
+
+        #########
+        # Rules #
+        #########
+
+        content = let
+
+          # Create set
+          interfaceSet = names:
+            "{ " + lib.concatMapStringsSep ", " builtins.toJSON names + " }";
+
+        in ''
+
+          # Isolated networks
+          set isolated {
+            type ifname;
+            elements = ${interfaceSet isolatedInterfaces};
+          }
+
+          # DHCP
+          set dhcp {
+            type ifname;
+            elements = ${interfaceSet dhcpInterfaces};
+          }
+
+          # Assign the same conntrack zone to both sides of each WAN before tracking
+          chain zone_prerouting {
+
+            type filter hook prerouting priority raw; policy accept;
+
+            ${generateRules (n: ''
+              # Prevent client source address spoofing
+              iifname "${n.gate}" ip saddr != ${n.client} counter drop
+              iifname ${interfaceSet (vrfDevices n)} ct zone set ${toString n.zone}
+            '')}
+
+          }
+
+          chain zone_output {
+            type filter hook output priority raw; policy accept;
+
+            ${generateRules (n: ''
+              oifname ${interfaceSet (vrfDevices n)} ct zone set ${toString n.zone}
+            '')}
+          }
+
+          # Host delivery
+          chain input {
+            type filter hook input priority -10; policy accept;
+
+            ${dhcpInputRules}
+
+            iifname @isolated counter drop
+            meta sdifname @isolated counter drop
+          }
+
+          chain output {
+            type filter hook output priority -10; policy accept;
+
+            oifname @dhcp udp sport 68 udp dport 67 counter accept
+            oifname ${interfaceSet routedInterfaces} icmp type { destination-unreachable, time-exceeded, parameter-problem } counter accept
+            oifname @isolated counter drop
+          }
+
+          # Match the VRF
+          chain forward {
+            type filter hook forward priority -10; policy accept;
+
+            ${forwardingRules}
+
+            iifname @isolated counter drop
+            meta sdifname @isolated counter drop
+            oifname @isolated counter drop
+          }
+
+          # First pass through prerouting sees the real uplink
+          chain prerouting {
+            type nat hook prerouting priority dstnat - 1; policy accept;
+
+            ${generateRules (n: ''
+              iifname "${n.line}" udp sport 67 udp dport 68 counter return
+              iifname "${n.line}" fib daddr . iif type local counter dnat to ${n.client}
+            '')}
+          }
+
+          chain postrouting {
+            type nat hook postrouting priority srcnat - 1; policy accept;
+
+            ${generateRules (n: ''
+              oifname "${n.line}" counter masquerade
+            '')}
+          }
+        '';
+      };
+    };
+
+    ### # ! Firewall needs to be disabled ! # ###
+    firewall.enable = lib.mkForce false;
+
+  };
 
   ##################
   # Virtualisation #
@@ -367,76 +602,7 @@ in {
   virtualisation.arion.projects = builtProjects;
 
   # Create all the needed dependencies
-  systemd.services =
-    (pkgs.functions.container.createDependencies builtProjects)
-    //
-
-  ####################
-  # NAT & Forwarding #
-  ####################
-
-  {
-    natter = {
-      description = "Network Address Translation";
-      wantedBy = [ "network.target" ];
-      after = [
-        "network-pre.target"
-        "systemd-modules-load.service"
-      ];
-      path = [ config.networking.firewall.package ];
-      unitConfig.ConditionCapability = "CAP_NET_ADMIN";
-      serviceConfig = {
-        Type = "oneshot";
-        RemainAfterExit = true;
-      };
-      # Script
-      script = ''
-
-        # == Filter == #
-
-        iptables -w -t filter -N MINE_FORWARD
-        iptables -w -t filter -I FORWARD 1 -j MINE_FORWARD
-
-        # == NAT == #
-
-        iptables -w -t nat -N MINE_PREROUTING
-        iptables -w -t nat -N MINE_POSTROUTING
-
-        iptables -w -t nat -I PREROUTING 1 -j MINE_PREROUTING
-        iptables -w -t nat -I POSTROUTING 1 -j MINE_POSTROUTING
-
-        # == Speed == #
-        iptables -w -t filter -A MINE_FORWARD -m state --state RELATED,ESTABLISHED -j ACCEPT
-
-      '' + (lib.strings.concatStrings (map (iteration: let
-        number = builtins.toString iteration;
-      in ''
-
-        # -- X -- #
-
-        iptables -w -t filter -A INPUT -i ${net.ver}${number}1 -j DROP
-        iptables -w -t filter -A MINE_FORWARD -i ${net.ver}${number}1 -j DROP
-
-        # ---> In #
-
-        # Masquerade
-        iptables -w -t nat -A MINE_POSTROUTING -o ${net.ver}${number}1 -j MASQUERADE
-
-        # Outgoing & Established Reply
-        iptables -w -t filter -A MINE_FORWARD -i ${net.bridges.out}${number} -o ${net.ver}${number}1 -j ACCEPT
-
-        # <--- Out #
-
-        # DMZ
-        iptables -w -t nat -A MINE_PREROUTING -i ${net.ver}${number}1 -j DNAT --to-destination ${net.inter.start}.${number}.${net.inter.client}
-
-      '')
-        (lib.lists.range 0 (numberNetworks - 1))
-      ));
-
-    };
-
-  };
+  systemd.services = pkgs.functions.container.createDependencies builtProjects;
 
   #######
   # UPS #
