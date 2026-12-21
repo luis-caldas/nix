@@ -6,6 +6,18 @@
 
   net = rec {
 
+    aether = {
+
+      # Networks
+      count = 3;
+
+      # Numbering
+      table = 100;   # Routing table base
+      zone = 10000;  # Conntrack zone base
+      offset = 5;    # Generated bridge numbering offset
+
+    };
+
     # Physical
     one = "enp5s0"; # 1GbE
     ten = {
@@ -51,17 +63,35 @@
     };
 
     # Settings
-    isolated = [
-      ten.outside
-      bridges.stub
-      bridges.pool
-      vlans.stan.name
-    ];
+    settings = rec {
+
+      vrf = [
+        routes.lane
+        routes.line
+        #
+        bridges.gate
+      ];
+
+      dhcp = [
+        routes.lane
+        routes.line
+      ];
+
+      isolated = [
+        ten.outside
+        #
+        bridges.stub
+        bridges.pool
+        #
+        vlans.stan.name
+        #
+        routes.cord
+      ]
+      ++ vrf;
+
+    };
 
   };
-
-  # Number of networks to generate
-  numberNetworks = 3;
 
   # Helper
   vrfNetworks = builtins.genList (iteration: let
@@ -81,31 +111,14 @@
     line = "${net.routes.line}${number}";
 
     # Tables
-    table = 100 + iteration;
-    zone = 10000 + iteration;
+    table = net.aether.table + iteration;
+    zone = net.aether.zone + iteration;
 
     # IPs
     gateway = "${subnet}.${net.inter.host}/${net.inter.mask}";
     client = "${subnet}.${net.inter.client}";
 
-  }) numberNetworks;
-
-  # Which intefaces are VRF
-  vrfDevices = n: [
-    n.lane
-    n.line
-    n.gate
-  ];
-  # Which interfaces are DHCP
-  dhcpInterfaces = lib.concatMap (n: [
-    n.lane
-    n.line
-  ]) vrfNetworks;
-  # Which interfaces are routed
-  routedInterfaces = lib.concatMap vrfDevices vrfNetworks;
-  # Which interfaces are isolated
-  isolatedInterfaces = net.isolated ++
-    map (n: n.cord) vrfNetworks ++ routedInterfaces;
+  }) net.aether.count;
 
   ##############
   # Containers #
@@ -359,11 +372,9 @@ in {
 
   (map (n: let
 
-    offset = 5;
-
     # Add current iteration number to a base
     numberer = { base, skip ? false }: let
-      current = if skip then n.iteration + offset else n.iteration;
+      current = n.iteration + (if skip then net.aether.offset else 0);
     in
       assert base < 10;
       assert current < 10;
@@ -375,13 +386,13 @@ in {
     # VRFs #
     ########
 
-    netdevs."${numberer {base = 3}}-${n.lane}" = {
+    netdevs."${numberer {base = 3;}}-${n.lane}" = {
       netdevConfig.Kind = "vrf";
       netdevConfig.Name = n.lane;
       vrfConfig.Table = n.table;
     };
 
-    networks."${numberer {base = 8}}-${n.lane}" = {
+    networks."${numberer {base = 8;}}-${n.lane}" = {
       matchConfig.Name = n.lane;
       networkConfig.LinkLocalAddressing = "no";
       networkConfig.ConfigureWithoutCarrier = true;
@@ -401,12 +412,12 @@ in {
     # Out Bridge #
     ##############
 
-    netdevs."${numberer {base = 0, skip = true}}-${n.gate}" = {
+    netdevs."${numberer {base = 0; skip = true;}}-${n.gate}" = {
       netdevConfig.Kind = "bridge";
       netdevConfig.Name = n.gate;
     };
 
-    networks."${numberer {base = 6, skip = true}}-${n.gate}" = {
+    networks."${numberer {base = 6; skip = true;}}-${n.gate}" = {
       matchConfig.Name = n.gate;
       networkConfig.VRF = n.lane;
       networkConfig.Address = n.gateway;
@@ -421,13 +432,13 @@ in {
     # Virtual Ethernet #
     ####################
 
-    netdevs."${numberer {base = 4}}-${n.cord}" = {
+    netdevs."${numberer {base = 4;}}-${n.cord}" = {
       netdevConfig.Kind = "veth";
       netdevConfig.Name = n.cord;
       peerConfig.Name = n.line;
     };
 
-    networks."${numberer {base = 9}}-${n.cord}" = {
+    networks."${numberer {base = 9;}}-${n.cord}" = {
       matchConfig.Name = n.cord;
       networkConfig.Bridge = net.bridges.pool;
       networkConfig.LinkLocalAddressing = "no";
@@ -436,7 +447,7 @@ in {
       linkConfig.RequiredForOnline = "enslaved";
     };
 
-    networks."${numberer {base = 9}}-${n.line}" = {
+    networks."${numberer {base = 9;}}-${n.line}" = {
       matchConfig.Name = n.line;
       networkConfig.VRF = n.lane;
       networkConfig.DHCP = "ipv4";
@@ -471,12 +482,20 @@ in {
 
   networking = let
 
-    generateRules = rule: lib.concatMapStringsSep "\n" rule vrfNetworks;
+    # Resolve interface names
+    devices = n: map (name: n.${name} or name);
+    vrfDevices = n: devices n net.settings.vrf;
 
+    # Helpers for interfaces
+    dhcpInterfaces = lib.unique (lib.concatMap (n: devices n net.settings.dhcp) vrfNetworks);
+    routedInterfaces = lib.concatMap vrfDevices vrfNetworks;
+    isolatedInterfaces = lib.unique (lib.concatMap (n: devices n net.settings.isolated) vrfNetworks);
+
+    # Helpers for rules
+    generateRules = rule: lib.concatMapStringsSep "\n" rule vrfNetworks;
     dhcpInputRules = generateRules (n: ''
       iifname "${n.lane}" meta sdifname "${n.line}" udp sport 67 udp dport 68 counter accept
     '');
-
     forwardingRules = generateRules (n: ''
       iifname "${n.lane}" meta sdifname "${n.gate}" oifname "${n.line}" counter accept
       iifname "${n.lane}" meta sdifname "${n.line}" oifname "${n.gate}" counter accept
