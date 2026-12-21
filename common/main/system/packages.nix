@@ -128,6 +128,7 @@
     socat
     tcpdump
     tcping-go
+    net-tools
 
     # Interfaces
     bridge-utils
