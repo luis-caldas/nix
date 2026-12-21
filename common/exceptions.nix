@@ -150,14 +150,6 @@
         });
       };
 
-      # BUG Remove
-      # Nextcloud
-      nextcloud-client = prev.nextcloud-client.overrideAttrs (old: {
-        postPatch = (old.postPatch or "") + ''
-          sed -i '1i#include <QFileInfo>' src/gui/tray/asyncimageresponse.cpp
-        '';
-      });
-
     };
 
   in lib.mkAfter [

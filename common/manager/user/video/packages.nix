@@ -105,7 +105,7 @@ let
     textpieces
     paper-clip
     gnome-decoder
-    metadata-cleaner
+    # metadata-cleaner  # BUG Broken
     # Hardware
     gnome-firmware
     # Virtualisation
