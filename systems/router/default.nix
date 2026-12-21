@@ -90,17 +90,20 @@
 
   }) numberNetworks;
 
-  # Which devices are VRF
+  # Which intefaces are VRF
   vrfDevices = n: [
-    n.lane n.line n.gate
+    n.lane
+    n.line
+    n.gate
   ];
-
-  # Interfaces
-  routedInterfaces = lib.concatMap vrfDevices vrfNetworks;
+  # Which interfaces are DHCP
   dhcpInterfaces = lib.concatMap (n: [
     n.lane
     n.line
   ]) vrfNetworks;
+  # Which interfaces are routed
+  routedInterfaces = lib.concatMap vrfDevices vrfNetworks;
+  # Which interfaces are isolated
   isolatedInterfaces = net.isolated ++
     map (n: n.cord) vrfNetworks ++ routedInterfaces;
 
