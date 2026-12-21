@@ -139,18 +139,6 @@
       });
 
       # BUG Remove
-      colord = prev.colord.overrideAttrs (old: {
-        postPatch = (old.postPatch or "") + ''
-          substituteInPlace src/sensors/argyll/{cd-spawn.c,cd-sensor-argyll.c} \
-            --replace-fail SIGQUIT SIGTERM \
-            --replace-fail sigquit sigterm
-
-          substituteInPlace src/sensors/argyll/cd-spawn.h \
-            --replace-fail SIGQUIT SIGTERM
-        '';
-      });
-
-      # BUG Remove
       gnomeExtensions = prev.gnomeExtensions // {
         appindicator = prev.gnomeExtensions.appindicator.overrideAttrs (old: {
           postPatch = (old.postPatch or "") + ''
