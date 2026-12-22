@@ -179,7 +179,7 @@ in {
 
   # Startup modules
   boot.initrd.availableKernelModules = [ "nvme" "xhci_pci" "ahci" "usbhid" "usb_storage" "sd_mod" "vfio-pci" ];
-  boot.kernelParams = [ "pcie_aspm=off" "amd_iommu=on" "iommu=pt" "pci=noaer" ];
+  boot.kernelParams = [ "pcie_aspm=off" "amd_iommu=on" "iommu=pt" ];
   boot.kernelModules = [ "kvm-amd" "vrf" "br_netfilter" ];
 
   # Encryption
@@ -482,6 +482,8 @@ in {
         UseDomains = false;
         UseNTP = false;
       };
+      # Bind the carrier to parent
+      networkConfig.BindCarrier = net.ten.outside;
       # MAC spoofing
       linkConfig.MACAddress =
         pkgs.functions.spoofMAC config.mine.system.hostname n.iteration pkgs.networks.mac.spoof;
@@ -676,13 +678,9 @@ in {
 
     # Device
     ups.apc = {
-      port = "auto";
-      driver = "usbhid-ups";
+      port = "/dev/ttyUPS";  # Configured on udev
+      driver = "apcsmart";
       description = "APC Smart 2200VA UPS";
-      directives = lib.mapAttrsToList (name: value: "${name} = \"${value}\"") {
-        vendorid = "051D";
-        productid = "0002";
-      };
     };
 
     # Service
