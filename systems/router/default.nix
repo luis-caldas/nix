@@ -89,6 +89,16 @@
       ]
       ++ vrf;
 
+      virtual = [
+        bridges.ice
+        bridges.gate
+      ];
+
+      host = [
+        one
+        bridges.fire
+      ];
+
     };
 
   };
@@ -212,6 +222,10 @@ in {
     # Disable RP
     "net.ipv4.conf.all.rp_filter" = 0;
     "net.ipv4.conf.default.rp_filter" = 0;
+
+    # ARP exposure
+    "net.ipv4.conf.all.arp_ignore" = 1;
+    "net.ipv4.conf.all.arp_announce" = 2;
 
     # Keep switched frames out of the IP and ARP firewall hooks
     "net.bridge.bridge-nf-call-arptables" = 0;
@@ -500,6 +514,11 @@ in {
       iifname "${n.lane}" meta sdifname "${n.gate}" oifname "${n.line}" counter accept
       iifname "${n.lane}" meta sdifname "${n.line}" oifname "${n.gate}" counter accept
     '');
+    hostRules = lib.concatMapStringsSep "\n" (src:
+      lib.concatMapStringsSep "\n" (dst:
+        ''iifname "${src}" oifname "${dst}" counter drop''
+      ) (lib.remove src net.settings.host)
+    ) net.settings.host;
 
   in {
 
@@ -583,6 +602,7 @@ in {
           chain forward {
             type filter hook forward priority -10; policy accept;
 
+            ${hostRules}
             ${forwardingRules}
 
             iifname @isolated counter drop
@@ -604,7 +624,7 @@ in {
             type nat hook postrouting priority srcnat - 1; policy accept;
 
             ${generateRules (n: ''
-              oifname "${n.line}" counter masquerade
+              oifname "${n.line}" ip saddr ${n.client} counter masquerade
             '')}
           }
         '';
@@ -623,8 +643,25 @@ in {
   # Arion
   virtualisation.arion.projects = builtProjects;
 
-  # Create all the needed dependencies
-  systemd.services = pkgs.functions.container.createDependencies builtProjects;
+  # Services
+  systemd.services = let
+    # Build names
+    bridges = lib.unique (lib.concatMap (n:
+      map (name: n.${name} or name) net.settings.virtual
+    ) vrfNetworks);
+    # Devices naming
+    devices = map (name: "sys-subsystem-net-devices-${name}.device") bridges;
+  in lib.mkMerge [
+    # Containers
+    (pkgs.functions.container.createDependencies builtProjects)
+    # VM dependencies
+    {
+      libvirtd = {
+        after = devices;
+        requires = devices;
+      };
+    }
+  ];
 
   #######
   # UPS #
