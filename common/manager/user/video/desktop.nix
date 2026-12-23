@@ -287,6 +287,11 @@ in {
         ];
     };
 
+    smart-home = {
+      # TODO 27.05
+      panel-icon-pack = "bright";
+    };
+
     clipboard-indicator = {
       display-mode = 0;
       cache-size = 128;
